@@ -59,6 +59,15 @@ import me.ash.reader.infrastructure.preference.ReadingRendererPreference
 import me.ash.reader.infrastructure.preference.not
 import me.ash.reader.ui.ext.collectAsStateValue
 import me.ash.reader.ui.ext.showToast
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.compose.runtime.collectAsState
+import me.ash.reader.domain.model.ranking.RankCalculator
+import me.ash.reader.domain.model.ranking.RankInput
+import me.ash.reader.domain.model.ranking.RankingFactors
+import me.ash.reader.ui.component.RankWhySheet
+import me.ash.reader.ui.component.ReaderTriageStrip
+import me.ash.reader.ui.component.StoryCoverageSheet
+import me.ash.reader.ui.page.home.flow.TriageUiViewModel
 import me.ash.reader.ui.page.adaptive.ArticleListReaderViewModel
 import me.ash.reader.ui.page.adaptive.NavigationAction
 import me.ash.reader.ui.page.adaptive.ReaderState
@@ -94,6 +103,23 @@ fun ReadingPage(
     val currentDownload = viewModel.currentDownload.collectAsStateValue()
     val boldCharacters = LocalReadingBoldCharacters.current
     val coroutineScope = rememberCoroutineScope()
+
+    val triageViewModel: TriageUiViewModel = hiltViewModel()
+    val triageSettings by triageViewModel.triageSettings.collectAsState()
+    val allChecks by triageViewModel.enabledChecks.collectAsState()
+    val articleMetaMap by triageViewModel.articleMetaMap.collectAsState()
+    val whySheet by triageViewModel.whySheet.collectAsState()
+    val storyMembers by triageViewModel.storyMembers.collectAsState()
+    val rescoringId by triageViewModel.rescoringArticleId.collectAsState()
+    val currentTriage by
+        remember(readerState.articleId) { triageViewModel.observeTriage(readerState.articleId) }
+            .collectAsState(initial = null)
+    val currentFeedback by
+        remember(readerState.articleId) { triageViewModel.observeFeedback(readerState.articleId) }
+            .collectAsState(initial = null)
+    val currentCheckAnswers by
+        remember(readerState.articleId) { triageViewModel.observeCheckAnswers(readerState.articleId) }
+            .collectAsState(initial = emptyList())
 
     var isReaderScrollingDown by remember { mutableStateOf(false) }
     var showFullScreenImageViewer by remember { mutableStateOf(false) }
@@ -468,6 +494,69 @@ fun ReadingPage(
                                             contentChangedAt =
                                                 readingUiState.articleWithFeed?.article?.contentChangedAt,
                                             offlineTarget = offlineTarget,
+                                            triageStrip =
+                                                if (triageSettings.triageEnabled && readingUiState.articleWithFeed != null) {
+                                                    {
+                                                        val awf = readingUiState.articleWithFeed!!
+                                                        val meta = articleMetaMap[awf.article.id]
+                                                        val checkLabels =
+                                                            triageViewModel.formatCheckLabels(
+                                                                allChecks,
+                                                                currentCheckAnswers,
+                                                            )
+                                                        val pubMs =
+                                                            (awf.article.publishedAt ?: awf.article.date).time
+                                                        val rankTotal =
+                                                            remember(
+                                                                awf.article.id,
+                                                                awf.feed.weight,
+                                                                currentTriage?.triagedAt,
+                                                                meta?.storySize,
+                                                                triageSettings,
+                                                            ) {
+                                                                RankCalculator.breakdown(
+                                                                    input =
+                                                                        RankInput(
+                                                                            feedWeight = awf.feed.weight,
+                                                                            signal = currentTriage?.signal,
+                                                                            facts = currentTriage?.facts,
+                                                                            hype = currentTriage?.hype,
+                                                                            storySize = meta?.storySize ?: 1,
+                                                                            publishedAtMs = pubMs,
+                                                                        ),
+                                                                    factors = RankingFactors.fromSettings(triageSettings),
+                                                                    nowMs = System.currentTimeMillis(),
+                                                                ).total
+                                                            }
+                                                        ReaderTriageStrip(
+                                                            triage = currentTriage,
+                                                            feedback = currentFeedback,
+                                                            checkLabels = checkLabels,
+                                                            storySize = meta?.storySize ?: 1,
+                                                            rankTotal = rankTotal,
+                                                            isRescoring = rescoringId == awf.article.id,
+                                                            onVote = { v, reason ->
+                                                                triageViewModel.recordVote(awf.article.id, v, reason)
+                                                            },
+                                                            onToggleLabel = { lbl ->
+                                                                triageViewModel.toggleLabel(awf.article.id, lbl)
+                                                            },
+                                                            onOpenWhy = {
+                                                                triageViewModel.openWhyForArticle(awf, meta)
+                                                            },
+                                                            onOpenStory = {
+                                                                meta?.storyId?.let { triageViewModel.openStorySheet(it) }
+                                                            },
+                                                            onRescore = {
+                                                                triageViewModel.rescoreArticle(awf.article.id) { msg ->
+                                                                    context.showToast(msg)
+                                                                }
+                                                            },
+                                                        )
+                                                    }
+                                                } else {
+                                                    null
+                                                },
                                             onImageClick = { imgUrl, altText ->
                                                 currentImageData = ImageData(imgUrl, altText)
                                                 showFullScreenImageViewer = true
@@ -584,6 +673,27 @@ fun ReadingPage(
             isFullContent = readerState.content is ReaderState.FullContent,
             onNavigateToAiSettings = onNavigateToAiSettings,
             onDismiss = { showAiSummaryOverlay = false },
+        )
+    }
+    whySheet?.let { data ->
+        RankWhySheet(
+            title = data.title,
+            feedName = data.feedName,
+            feedWeight = data.feedWeight,
+            signal = data.signal,
+            facts = data.facts,
+            hype = data.hype,
+            storySize = data.storySize,
+            breakdown = data.breakdown,
+            onDismiss = { triageViewModel.dismissWhySheet() },
+        )
+    }
+    storyMembers?.let { members ->
+        StoryCoverageSheet(
+            members = members,
+            onOpenArticle = { id -> onLoadArticle(id, 0) },
+            onSplitArticle = { id -> triageViewModel.splitFromStory(id) },
+            onDismiss = { triageViewModel.dismissStorySheet() },
         )
     }
 }

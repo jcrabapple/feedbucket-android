@@ -1393,6 +1393,63 @@ interface ArticleDao {
     /** S29 — ids matching deleteByAccountId, for download file cascade. */
     @Query("SELECT id FROM article WHERE accountId = :accountId")
     suspend fun queryIdsByAccountId(accountId: Int): List<String>
+
+    /** T22 (SPEC-TRIAGE-v1) — newest articles for unsaved 10-article Check Preview. */
+    @Query(
+        """
+        SELECT * FROM article
+        WHERE accountId = :accountId
+        ORDER BY date DESC, rowid DESC
+        LIMIT :limit
+        """
+    )
+    suspend fun queryRecentForCheckPreview(accountId: Int, limit: Int): List<Article>
+
+    /** T24 (SPEC-TRIAGE-v1) — recent articles from other feeds within ±3d for Story Dedupe. */
+    @Query(
+        """
+        SELECT * FROM article
+        WHERE accountId = :accountId
+          AND feedId <> :excludeFeedId
+          AND COALESCE(publishedAt, date) BETWEEN :startMs AND :endMs
+        ORDER BY COALESCE(publishedAt, date) DESC, rowid DESC
+        LIMIT :limit
+        """
+    )
+    suspend fun queryRecentFromOtherFeeds(
+        accountId: Int,
+        excludeFeedId: String,
+        startMs: Long,
+        endMs: Long,
+        limit: Int,
+    ): List<Article>
+
+    /** T14/T25 (SPEC-TRIAGE-v1) — lightweight ranking/story projection for a scope's rows. */
+    @Query(
+        """
+        SELECT a.id AS articleId,
+               a.feedId AS feedId,
+               a.date AS dateMs,
+               COALESCE(a.publishedAt, a.date) AS publishedAtMs,
+               a.rowid AS rowId,
+               f.weight AS feedWeight,
+               f.alwaysShow AS feedAlwaysShow,
+               t.status AS triageStatus,
+               t.gateReason AS gateReason,
+               t.worth AS worth,
+               t.signal AS signal,
+               t.facts AS facts,
+               t.hype AS hype,
+               ast.storyId AS storyId,
+               COALESCE(ast.userSplit, 0) AS storySplit
+        FROM article a
+        INNER JOIN feed f ON f.id = a.feedId
+        LEFT JOIN article_triage t ON t.articleId = a.id
+        LEFT JOIN article_story ast ON ast.articleId = a.id
+        WHERE a.id IN (:articleIds)
+        """
+    )
+    suspend fun queryRankProjectionByIds(articleIds: List<String>): List<ArticleRankProjection>
 }
 
 /** S7 — identity match: guid equality (both non-empty) OR link equality. */
@@ -1413,4 +1470,23 @@ data class RulePreviewRow(
     @ColumnInfo(name = "title") val title: String,
     @ColumnInfo(name = "feedName") val feedName: String?,
     @ColumnInfo(name = "date") val date: Date?,
+)
+
+/** T14/T25 (SPEC-TRIAGE-v1) — lightweight projection for For You ranking & story collapse. */
+data class ArticleRankProjection(
+    val articleId: String,
+    val feedId: String,
+    val dateMs: Long,
+    val publishedAtMs: Long,
+    val rowId: Long,
+    val feedWeight: Double,
+    val feedAlwaysShow: Boolean,
+    val triageStatus: String?,
+    val gateReason: String?,
+    val worth: Double?,
+    val signal: Double?,
+    val facts: Double?,
+    val hype: Double?,
+    val storyId: Long?,
+    val storySplit: Boolean,
 )

@@ -49,6 +49,7 @@ fun Preferences.toSettings(): Settings {
             this
         ),
         flowArticleListReadIndicator = FlowArticleReadIndicatorPreference.fromPreferences(this),
+        flowArticleListScores = FlowArticleListScoresPreference.fromPreferences(this),
         flowArticleListTonalElevation = FlowArticleListTonalElevationPreference.fromPreferences(this),
         flowSortUnreadArticles = SortUnreadArticlesPreference.fromPreferences(this),
 

@@ -1,6 +1,7 @@
 package me.ash.reader.domain.data
 
 import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -9,11 +10,12 @@ import kotlinx.coroutines.launch
 import me.ash.reader.domain.model.feed.Feed
 import me.ash.reader.domain.model.general.Filter
 import me.ash.reader.domain.model.group.Group
+import me.ash.reader.domain.model.ranking.ScoreBounds
+import me.ash.reader.domain.model.ranking.StreamSortOrder
 import me.ash.reader.domain.repository.FeedDao
 import me.ash.reader.domain.repository.GroupDao
 import me.ash.reader.infrastructure.di.ApplicationScope
 import me.ash.reader.infrastructure.preference.SettingsProvider
-import javax.inject.Singleton
 
 @Singleton
 class FilterStateUseCase
@@ -36,9 +38,20 @@ constructor(
         group: Group? = filterState.group,
         filter: Filter = filterState.filter,
         searchContent: String? = filterState.searchContent,
+        sortOrder: StreamSortOrder = filterState.sortOrder,
+        scoreBounds: ScoreBounds = filterState.scoreBounds,
+        showFiltered: Boolean = filterState.showFiltered,
     ) {
         _filterUiState.update {
-            it.copy(feed = feed, group = group, searchContent = searchContent, filter = filter)
+            it.copy(
+                feed = feed,
+                group = group,
+                searchContent = searchContent,
+                filter = filter,
+                sortOrder = sortOrder,
+                scoreBounds = scoreBounds,
+                showFiltered = showFiltered,
+            )
         }
     }
 
@@ -50,7 +63,12 @@ constructor(
         coroutineScope.launch {
             val feed = feedId?.let { feedDao.queryById(it) }
             val group = groupId?.let { groupDao.queryById(it) }
-            updateFilterState(feed = feed, group = group, filter = Filter.Unread)
+            updateFilterState(
+                feed = feed,
+                group = group,
+                filter = Filter.Unread,
+                showFiltered = false,
+            )
         }
     }
 }
@@ -60,4 +78,10 @@ data class FilterState(
     val feed: Feed? = null,
     val filter: Filter = Filter.All,
     val searchContent: String? = null,
+    /** T14 (SPEC-TRIAGE-v1) — stream sort order (chronological DEFAULT by default). */
+    val sortOrder: StreamSortOrder = StreamSortOrder.DEFAULT,
+    /** T14/T22 (SPEC-TRIAGE-v1) — optional score and custom-check bounds. */
+    val scoreBounds: ScoreBounds = ScoreBounds.NONE,
+    /** T10 (SPEC-TRIAGE-v1) — non-destructive Filtered view toggle. */
+    val showFiltered: Boolean = false,
 )

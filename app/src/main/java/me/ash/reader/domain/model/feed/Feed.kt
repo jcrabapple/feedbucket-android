@@ -65,6 +65,20 @@ data class Feed(
      */
     @ColumnInfo(defaultValue = "0")
     var medianBodyLength: Int = 0,
+    /**
+     * T1/T8 (SPEC-TRIAGE-v1) — bypass the AI Gate for this feed while still
+     * scoring items with >= 50 chars. `var` + defaultValue per the Room-KSP
+     * setter note above.
+     */
+    @ColumnInfo(defaultValue = "0")
+    var alwaysShow: Boolean = false,
+    /**
+     * T1/T13 (SPEC-TRIAGE-v1) — per-feed ranking weight for "For you" order
+     * (valid range 0.1..2.0, default 1.0 neutral). `var` + defaultValue per
+     * the Room-KSP setter note above.
+     */
+    @ColumnInfo(defaultValue = "1.0")
+    var weight: Double = 1.0,
     @Ignore val important: Int = 0
 ) {
     constructor(

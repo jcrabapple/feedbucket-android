@@ -98,6 +98,24 @@ interface FeedDao {
     )
     suspend fun updateMedianBodyLength(feedId: String, medianBodyLength: Int)
 
+    /** T1/T8/T12 (SPEC-TRIAGE-v1) — toggle per-feed Always show bypass. */
+    @Query(
+        """
+        UPDATE feed SET alwaysShow = :alwaysShow
+        WHERE id = :feedId
+        """
+    )
+    suspend fun updateAlwaysShow(feedId: String, alwaysShow: Boolean)
+
+    /** T1/T15/T19 (SPEC-TRIAGE-v1) — persist per-feed ranking weight (0.1..2.0). */
+    @Query(
+        """
+        UPDATE feed SET weight = :weight
+        WHERE id = :feedId
+        """
+    )
+    suspend fun updateWeight(feedId: String, weight: Double)
+
     @Query(
         """
         SELECT * FROM feed
@@ -212,6 +230,9 @@ interface FeedDao {
                         // carry it; clobbering to 0 would reset the E6 trigger
                         // baseline between recomputes).
                         medianBodyLength = existing.medianBodyLength,
+                        // T1: local triage/ranking preferences survive feed refreshes.
+                        alwaysShow = existing.alwaysShow,
+                        weight = existing.weight,
                     )
                 if (updated == existing) {
                     null

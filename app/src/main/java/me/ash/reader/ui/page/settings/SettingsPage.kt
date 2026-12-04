@@ -13,6 +13,7 @@ import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Balance
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.DownloadForOffline
+import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.outlined.ImportExport
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Lightbulb
@@ -60,6 +61,7 @@ fun SettingsPage(
     navigateToColorAndStyle: () -> Unit,
     navigateToInteraction: () -> Unit,
     navigateToAiSummaries: () -> Unit,
+    navigateToAiTriage: () -> Unit = {},
     navigateToLanguages: () -> Unit,
     navigateToTroubleshooting: () -> Unit,
     navigateToLicenseList: () -> Unit,
@@ -149,6 +151,15 @@ fun SettingsPage(
                         desc = stringResource(R.string.ai_summaries_desc),
                         icon = Icons.Outlined.Psychology,
                         onClick = navigateToAiSummaries
+                    )
+                }
+                item {
+                    // Signal & Triage — Jev scoring, Gate, For You ranking, Taste & Dedupe.
+                    SelectableSettingGroupItem(
+                        title = stringResource(R.string.ai_triage_title),
+                        desc = stringResource(R.string.ai_triage_desc),
+                        icon = Icons.Outlined.FilterAlt,
+                        onClick = navigateToAiTriage,
                     )
                 }
                 item {

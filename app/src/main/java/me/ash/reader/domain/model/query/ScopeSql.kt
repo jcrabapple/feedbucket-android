@@ -22,6 +22,14 @@ object ScopeSql {
     /** Views whose rows query-mutes filter (S15, web `_query_mute_filters`). */
     private val MUTED_VIEWS = setOf("unread", "updated")
 
+    /** T10 (SPEC-TRIAGE-v1) — views whose rows the AI Gate filters when active. */
+    private val GATED_VIEWS = setOf("unread", "all")
+
+    private const val GATED_OUT_SUBQUERY =
+        "SELECT 1 FROM article_triage t INNER JOIN feed gf ON gf.id = article.feedId " +
+            "WHERE t.articleId = article.id AND gf.alwaysShow = 0 AND t.status = 'done' " +
+            "AND (t.gateReason = 'empty' OR (t.gateReason = 'worth' AND t.worth IS NOT NULL AND t.worth < ?))"
+
     data class Built(
         val sql: String,
         val args: List<Any?>,
@@ -29,6 +37,7 @@ object ScopeSql {
 
     /** `(<view> = 'all' OR … )` — one positional placeholder per comparison. */
     private fun viewPredicate(view: String): Pair<String, List<Any?>> {
+        if (view == "filtered") return "1 = 1" to emptyList()
         val branches = listOf(
             "? = 'all'",
             "? = 'unread' AND isUnread = 1",
@@ -61,6 +70,24 @@ object ScopeSql {
         return clauses.joinToString(" AND ") { it.sql } to clauses.flatMap { it.args }
     }
 
+    /**
+     * T10 (SPEC-TRIAGE-v1) — non-destructive AI Gate predicate.
+     * - `filtered` view shows ONLY gated-out rows (newest first).
+     * - `unread` and `all` exclude gated-out rows when `gateThreshold != null`
+     *   and no active search query is present.
+     * - `starred`, `recentlyRead`, `updated`, and all searches NEVER gate out.
+     */
+    private fun combineGate(view: String, search: SearchQuery?, gateThreshold: Double?): Pair<String, List<Any?>> {
+        if (view == "filtered") {
+            val threshold = gateThreshold ?: 0.35
+            return "EXISTS ($GATED_OUT_SUBQUERY)" to listOf(threshold)
+        }
+        if (gateThreshold == null || search != null || view !in GATED_VIEWS) {
+            return "" to emptyList()
+        }
+        return "NOT EXISTS ($GATED_OUT_SUBQUERY)" to listOf(gateThreshold)
+    }
+
     private fun orderBy(view: String, sortAscending: Boolean, query: SearchQuery?): Pair<String, List<Any?>> {
         if (view == "recentlyRead") {
             return "readAt DESC, rowid DESC" to emptyList()
@@ -91,12 +118,14 @@ object ScopeSql {
         sortAscending: Boolean,
         search: SearchQuery?,
         mutes: List<Pair<ActionRule, Set<String>>>,
+        gateThreshold: Double? = null,
     ): Built {
         val viewPred = viewPredicate(view)
         val scopePred = scopePredicate(feedId, groupId)
         val groupPred = groupPredicate(groupId)
         val searchPart = combineSearch(search)
         val mutePart = combineMutes(view, mutes)
+        val gatePart = combineGate(view, search, gateThreshold)
         val order = orderBy(view, sortAscending, search)
         val sql = buildString {
             append("SELECT id, date AS sortKey, rowid AS rowId FROM article WHERE accountId = ?")
@@ -105,12 +134,13 @@ object ScopeSql {
             append(" AND ${viewPred.first}")
             if (searchPart.first.isNotEmpty()) append(" AND ${searchPart.first}")
             if (mutePart.first.isNotEmpty()) append(" AND ${mutePart.first}")
+            if (gatePart.first.isNotEmpty()) append(" AND ${gatePart.first}")
             append(" ORDER BY ${order.first}")
         }
         return Built(
             sql = sql,
             args = listOf<Any?>(accountId) + scopePred.second + groupPred.second +
-                viewPred.second + searchPart.second + mutePart.second + order.second,
+                viewPred.second + searchPart.second + mutePart.second + gatePart.second + order.second,
         )
     }
 

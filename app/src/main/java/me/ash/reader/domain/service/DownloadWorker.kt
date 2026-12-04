@@ -15,6 +15,10 @@ import dagger.assisted.AssistedInject
 import java.util.concurrent.TimeUnit
 import me.ash.reader.domain.model.download.DownloadErrorCause
 import me.ash.reader.domain.model.download.DownloadPolicy
+import me.ash.reader.domain.model.triage.GatePolicy
+import me.ash.reader.domain.repository.ArticleDao
+import me.ash.reader.domain.repository.ArticleTriageDao
+import me.ash.reader.infrastructure.ai.AiTriageSettingsStore
 
 /**
  * S28a — one-time download work. Manual requests carry ONE articleId and NO
@@ -27,18 +31,80 @@ import me.ash.reader.domain.model.download.DownloadPolicy
  */
 @HiltWorker
 class DownloadWorker
-@AssistedInject
-constructor(
-    @Assisted context: Context,
-    @Assisted workerParams: WorkerParameters,
+internal constructor(
+    context: Context,
+    workerParams: WorkerParameters,
     private val downloadService: DownloadService,
+    private val triageSettingsStore: AiTriageSettingsStore?,
+    private val articleTriageDao: ArticleTriageDao?,
+    private val articleDao: ArticleDao?,
+    @Suppress("UNUSED_PARAMETER") marker: Unit,
 ) : CoroutineWorker(context, workerParams) {
+
+    @AssistedInject
+    constructor(
+        @Assisted context: Context,
+        @Assisted workerParams: WorkerParameters,
+        downloadService: DownloadService,
+        triageSettingsStore: AiTriageSettingsStore,
+        articleTriageDao: ArticleTriageDao,
+        articleDao: ArticleDao,
+    ) : this(
+        context = context,
+        workerParams = workerParams,
+        downloadService = downloadService,
+        triageSettingsStore = triageSettingsStore,
+        articleTriageDao = articleTriageDao,
+        articleDao = articleDao,
+        marker = Unit,
+    )
+
+    internal constructor(
+        context: Context,
+        workerParams: WorkerParameters,
+        downloadService: DownloadService,
+    ) : this(
+        context = context,
+        workerParams = workerParams,
+        downloadService = downloadService,
+        triageSettingsStore = null,
+        articleTriageDao = null,
+        articleDao = null,
+        marker = Unit,
+    )
 
     override suspend fun doWork(): Result {
         val articleId = inputData.getString(KEY_ARTICLE_ID)
         return try {
-            if (articleId != null) downloadService.download(articleId)
-            else downloadService.downloadPendingBatch()
+            if (articleId != null) {
+                downloadService.download(articleId)
+            } else {
+                // T27: bulk auto-downloads skip gated-out articles when Gate is active.
+                val settingsStore = triageSettingsStore
+                val triageDao = articleTriageDao
+                val artDao = articleDao
+                val triageSettings = settingsStore?.snapshot()
+                val gateActive =
+                    triageSettings != null &&
+                        triageSettings.triageEnabled &&
+                        triageSettings.gateEnabled &&
+                        triageDao != null &&
+                        artDao != null
+                downloadService.downloadPendingBatch(
+                    shouldSkip =
+                        if (!gateActive) null
+                        else { id ->
+                            val triage = triageDao!!.getByArticleId(id)
+                            val awf = artDao!!.queryById(id)
+                            GatePolicy.isFiltered(
+                                triage = triage,
+                                feedAlwaysShow = awf?.feed?.alwaysShow ?: false,
+                                gateActive = true,
+                                threshold = triageSettings!!.gateThreshold,
+                            )
+                        }
+                )
+            }
             Result.success()
         } catch (e: DownloadService.AttemptFailed) {
             when {

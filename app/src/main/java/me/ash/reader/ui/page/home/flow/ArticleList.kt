@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemContentType
 import androidx.paging.compose.itemKey
+import me.ash.reader.domain.data.ArticleTriageMeta
 import me.ash.reader.domain.data.Diff
 import me.ash.reader.domain.model.article.ArticleFlowItem
 import me.ash.reader.domain.model.article.ArticleWithFeed
@@ -54,6 +55,11 @@ fun LazyListScope.ArticleList(
     onMarkAboveAsRead: ((ArticleWithFeed) -> Unit)? = null,
     onMarkBelowAsRead: ((ArticleWithFeed) -> Unit)? = null,
     onShare: ((ArticleWithFeed) -> Unit)? = null,
+    triageMetaMap: Map<String, ArticleTriageMeta> = emptyMap(),
+    showFilteredReason: Boolean = false,
+    showWhyChip: Boolean = false,
+    onWhyClick: ((ArticleWithFeed, ArticleTriageMeta?) -> Unit)? = null,
+    onStoryClick: ((Long) -> Unit)? = null,
 ) {
     // https://issuetracker.google.com/issues/193785330
     // FIXME: Using sticky header with paging-compose need to iterate through the entire list
@@ -67,6 +73,7 @@ fun LazyListScope.ArticleList(
             when (val item = pagingItems[index]) {
                 is ArticleFlowItem.Article -> {
                     val article = item.articleWithFeed.article
+                    val meta = triageMetaMap[article.id]
                     Column {
                         SwipeableArticleItem(
                             articleWithFeed = item.articleWithFeed,
@@ -83,6 +90,12 @@ fun LazyListScope.ArticleList(
                             onMarkBelowAsRead =
                                 if (index == pagingItems.itemCount - 1) null else onMarkBelowAsRead,
                             onShare = onShare,
+                            triageMeta = meta,
+                            showFilteredReason = showFilteredReason,
+                            showWhyChip = showWhyChip,
+                            onWhyClick = onWhyClick?.let { cb -> { cb(item.articleWithFeed, meta) } },
+                            onStoryClick =
+                                meta?.storyId?.let { sid -> onStoryClick?.let { cb -> { cb(sid) } } },
                         )
                         // peek() throws past the end (paging 3.3.6): guard the
                         // index; no trailing divider after the last article.
@@ -111,6 +124,7 @@ fun LazyListScope.ArticleList(
                 is ArticleFlowItem.Article -> {
                     item(key = key(item), contentType = contentType(item)) {
                         val article = item.articleWithFeed.article
+                        val meta = triageMetaMap[article.id]
                         Column {
                             SwipeableArticleItem(
                                 articleWithFeed = item.articleWithFeed,
@@ -128,6 +142,12 @@ fun LazyListScope.ArticleList(
                                     if (index == pagingItems.itemCount - 1) null
                                     else onMarkBelowAsRead,
                                 onShare = onShare,
+                                triageMeta = meta,
+                                showFilteredReason = showFilteredReason,
+                                showWhyChip = showWhyChip,
+                                onWhyClick = onWhyClick?.let { cb -> { cb(item.articleWithFeed, meta) } },
+                                onStoryClick =
+                                    meta?.storyId?.let { sid -> onStoryClick?.let { cb -> { cb(sid) } } },
                             )
                             // peek() throws past the end (paging 3.3.6):
                             // guard the index; no trailing divider.

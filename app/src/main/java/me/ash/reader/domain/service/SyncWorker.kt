@@ -7,6 +7,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import java.util.concurrent.TimeUnit
 import me.ash.reader.domain.model.account.Account
+import me.ash.reader.infrastructure.ai.AiTriageSettingsStore
 
 @HiltWorker
 class SyncWorker
@@ -17,6 +18,7 @@ constructor(
     private val rssService: RssService,
     private val workManager: WorkManager,
     private val accountService: AccountService,
+    private val triageSettingsStore: AiTriageSettingsStore,
 ) : CoroutineWorker(context, workerParams) {
 
     override suspend fun doWork(): Result {
@@ -39,14 +41,15 @@ constructor(
     }
 
     /**
-     * S27a/S28a — post-sync chain: ReaderWorker (auto-extraction) →
+     * S27a/S28a/T9 — post-sync chain: ReaderWorker (auto-extraction) →
+     * [optional TriageWorker when AI Triage is enabled] →
      * DownloadWorker (pending downloads under UNMETERED; +charging when the
-     * account requires it — constraint waiting renders ENQUEUED, an honest
-     * "Waiting for Wi-Fi", never failed) → WidgetUpdateWorker.
+     * account requires it) → WidgetUpdateWorker.
      */
-    private fun enqueuePostSyncChain(account: Account?) {
-        workManager
-            .beginUniqueWork(
+    private suspend fun enqueuePostSyncChain(account: Account?) {
+        val triageSettings = triageSettingsStore.snapshot()
+        var chain =
+            workManager.beginUniqueWork(
                 uniqueWorkName = POST_SYNC_WORK_NAME,
                 existingWorkPolicy = ExistingWorkPolicy.KEEP,
                 OneTimeWorkRequestBuilder<ReaderWorker>()
@@ -59,6 +62,18 @@ constructor(
                     )
                     .build(),
             )
+        val accountId = account?.id
+        if (triageSettings.triageEnabled && accountId != null) {
+            chain =
+                chain.then(
+                    TriageWorker.request(
+                        accountId = accountId,
+                        wifiOnly = triageSettings.triageWifiOnly,
+                        chargingOnly = triageSettings.triageChargingOnly,
+                    )
+                )
+        }
+        chain
             .then(
                 DownloadWorker.bulkRequest(
                     requiresCharging = account?.syncOnlyWhenCharging?.value == true

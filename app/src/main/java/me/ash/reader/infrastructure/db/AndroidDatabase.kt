@@ -21,10 +21,22 @@ import me.ash.reader.domain.model.rule.StateApplyBefore
 import me.ash.reader.domain.model.rule.StateApplyRun
 import me.ash.reader.domain.model.search.SavedSearch
 import me.ash.reader.domain.model.summary.ArticleSummary
+import me.ash.reader.domain.model.triage.AiCallLog
+import me.ash.reader.domain.model.triage.ArticleCheckAnswer
+import me.ash.reader.domain.model.triage.ArticleFeedback
+import me.ash.reader.domain.model.triage.ArticleStory
+import me.ash.reader.domain.model.triage.ArticleTriage
+import me.ash.reader.domain.model.triage.Story
+import me.ash.reader.domain.model.triage.TasteChange
+import me.ash.reader.domain.model.triage.TasteReview
+import me.ash.reader.domain.model.triage.UserCheck
 import me.ash.reader.domain.repository.AccountDao
 import me.ash.reader.domain.repository.ActionRuleDao
+import me.ash.reader.domain.repository.AiCallLogDao
 import me.ash.reader.domain.repository.ArticleDao
+import me.ash.reader.domain.repository.ArticleFeedbackDao
 import me.ash.reader.domain.repository.ArticleSummaryDao
+import me.ash.reader.domain.repository.ArticleTriageDao
 import me.ash.reader.domain.repository.DownloadDao
 import me.ash.reader.domain.repository.FeedDao
 import me.ash.reader.domain.repository.GroupDao
@@ -32,6 +44,9 @@ import me.ash.reader.domain.repository.ImportDao
 import me.ash.reader.domain.repository.PositionDao
 import me.ash.reader.domain.repository.SavedSearchDao
 import me.ash.reader.domain.repository.StateApplyDao
+import me.ash.reader.domain.repository.StoryDao
+import me.ash.reader.domain.repository.TasteReviewDao
+import me.ash.reader.domain.repository.UserCheckDao
 import me.ash.reader.infrastructure.preference.*
 import me.ash.reader.ui.ext.toInt
 import java.util.*
@@ -46,8 +61,17 @@ import java.util.*
         StateApplyRun::class, StateApplyBefore::class,
         ArticleFts::class,
         ArticleSummary::class,
+        AiCallLog::class,
+        ArticleTriage::class,
+        ArticleFeedback::class,
+        TasteReview::class,
+        TasteChange::class,
+        UserCheck::class,
+        ArticleCheckAnswer::class,
+        Story::class,
+        ArticleStory::class,
     ],
-    version = 11,
+    version = 12,
     // NOTE: the upstream AutoMigrations (5->6, 5->7, 6->7) were converted to
     // explicit Migration objects below: with v8 entity changes, Room's KSP
     // re-derives auto-migrations against the changed entities and clobbers
@@ -76,6 +100,12 @@ abstract class AndroidDatabase : RoomDatabase() {
     abstract fun importDao(): ImportDao
     abstract fun stateApplyDao(): StateApplyDao
     abstract fun articleSummaryDao(): ArticleSummaryDao
+    abstract fun aiCallLogDao(): AiCallLogDao
+    abstract fun articleTriageDao(): ArticleTriageDao
+    abstract fun articleFeedbackDao(): ArticleFeedbackDao
+    abstract fun tasteReviewDao(): TasteReviewDao
+    abstract fun userCheckDao(): UserCheckDao
+    abstract fun storyDao(): StoryDao
 
     companion object {
 
@@ -122,6 +152,7 @@ val allMigrations = arrayOf(
     MIGRATION_8_9,
     MIGRATION_9_10,
     MIGRATION_10_11,
+    MIGRATION_11_12,
 )
 
 @Suppress("ClassName")
@@ -409,5 +440,84 @@ object MIGRATION_10_11 : Migration(10, 11) {
         database.execSQL(
             "CREATE INDEX IF NOT EXISTS `index_article_summary_articleId` ON `article_summary` (`articleId`)"
         )
+    }
+}
+
+/**
+ * T1 (SPEC-TRIAGE-v1, schema v12) — single consolidated migration for Waves
+ * T1–T6: additive `feed.alwaysShow` + `feed.weight` columns and the nine
+ * derived/overlay tables (`ai_call_log`, `article_triage`, `article_feedback`,
+ * `taste_review`, `taste_change`, `user_check`, `article_check_answer`,
+ * `story`, `article_story`) with every FK child column indexed. DDL is
+ * Room-exact against committed `12.json`.
+ */
+@Suppress("ClassName")
+object MIGRATION_11_12 : Migration(11, 12) {
+
+    override fun migrate(database: SupportSQLiteDatabase) {
+        // Additive feed columns
+        database.execSQL("ALTER TABLE feed ADD COLUMN alwaysShow INTEGER NOT NULL DEFAULT 0")
+        database.execSQL("ALTER TABLE feed ADD COLUMN weight REAL NOT NULL DEFAULT 1.0")
+
+        // 1. ai_call_log
+        database.execSQL(
+            "CREATE TABLE IF NOT EXISTS `ai_call_log` (`id` TEXT NOT NULL, `stage` TEXT NOT NULL, `articleId` TEXT, `kind` TEXT NOT NULL, `model` TEXT NOT NULL, `tokensIn` INTEGER NOT NULL DEFAULT 0, `tokensOut` INTEGER NOT NULL DEFAULT 0, `costUsd` REAL NOT NULL DEFAULT 0.0, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+        )
+        database.execSQL("CREATE INDEX IF NOT EXISTS `index_ai_call_log_articleId` ON `ai_call_log` (`articleId`)")
+        database.execSQL("CREATE INDEX IF NOT EXISTS `index_ai_call_log_createdAt` ON `ai_call_log` (`createdAt`)")
+
+        // 2. article_triage
+        database.execSQL(
+            "CREATE TABLE IF NOT EXISTS `article_triage` (`articleId` TEXT NOT NULL, `status` TEXT NOT NULL DEFAULT 'pending', `gateReason` TEXT, `worth` REAL, `signal` REAL, `facts` REAL, `hype` REAL, `model` TEXT, `engine` TEXT, `triagedAt` INTEGER, `retryCount` INTEGER NOT NULL DEFAULT 0, `nextRetryAt` INTEGER, `errorMessage` TEXT, PRIMARY KEY(`articleId`), FOREIGN KEY(`articleId`) REFERENCES `article`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+        )
+        database.execSQL("CREATE INDEX IF NOT EXISTS `index_article_triage_articleId` ON `article_triage` (`articleId`)")
+        database.execSQL("CREATE INDEX IF NOT EXISTS `index_article_triage_status` ON `article_triage` (`status`)")
+
+        // 3. article_feedback
+        database.execSQL(
+            "CREATE TABLE IF NOT EXISTS `article_feedback` (`articleId` TEXT NOT NULL, `vote` INTEGER NOT NULL DEFAULT 0, `voteReason` TEXT, `votedAt` INTEGER, `labels` TEXT NOT NULL DEFAULT '', `labeledAt` INTEGER, PRIMARY KEY(`articleId`), FOREIGN KEY(`articleId`) REFERENCES `article`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+        )
+        database.execSQL("CREATE INDEX IF NOT EXISTS `index_article_feedback_articleId` ON `article_feedback` (`articleId`)")
+        database.execSQL("CREATE INDEX IF NOT EXISTS `index_article_feedback_votedAt` ON `article_feedback` (`votedAt`)")
+        database.execSQL("CREATE INDEX IF NOT EXISTS `index_article_feedback_labeledAt` ON `article_feedback` (`labeledAt`)")
+
+        // 4. taste_review
+        database.execSQL(
+            "CREATE TABLE IF NOT EXISTS `taste_review` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sinceAt` INTEGER NOT NULL, `untilAt` INTEGER NOT NULL, `voteCount` INTEGER NOT NULL DEFAULT 0, `labelCount` INTEGER NOT NULL DEFAULT 0, `agreementRate` REAL, `summary` TEXT NOT NULL, `createdAt` INTEGER NOT NULL)"
+        )
+        database.execSQL("CREATE INDEX IF NOT EXISTS `index_taste_review_untilAt` ON `taste_review` (`untilAt`)")
+
+        // 5. taste_change
+        database.execSQL(
+            "CREATE TABLE IF NOT EXISTS `taste_change` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `reviewId` INTEGER NOT NULL, `targetKind` TEXT NOT NULL, `targetId` TEXT NOT NULL, `targetName` TEXT NOT NULL, `fromWeight` REAL NOT NULL, `toWeight` REAL NOT NULL, `netVotes` INTEGER NOT NULL, `status` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, FOREIGN KEY(`reviewId`) REFERENCES `taste_review`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+        )
+        database.execSQL("CREATE INDEX IF NOT EXISTS `index_taste_change_reviewId` ON `taste_change` (`reviewId`)")
+        database.execSQL("CREATE INDEX IF NOT EXISTS `index_taste_change_targetId` ON `taste_change` (`targetId`)")
+        database.execSQL("CREATE INDEX IF NOT EXISTS `index_taste_change_status` ON `taste_change` (`status`)")
+
+        // 6. user_check
+        database.execSQL(
+            "CREATE TABLE IF NOT EXISTS `user_check` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `iconKey` TEXT NOT NULL, `kind` TEXT NOT NULL, `question` TEXT NOT NULL, `lowLabel` TEXT, `highLabel` TEXT, `levels` INTEGER, `optionsJson` TEXT, `colorScheme` TEXT NOT NULL DEFAULT 'high_good', `enabled` INTEGER NOT NULL DEFAULT 1, `position` INTEGER NOT NULL DEFAULT 0, `fingerprint` TEXT NOT NULL, `createdAt` INTEGER NOT NULL)"
+        )
+
+        // 7. article_check_answer
+        database.execSQL(
+            "CREATE TABLE IF NOT EXISTS `article_check_answer` (`articleId` TEXT NOT NULL, `checkId` INTEGER NOT NULL, `applies` REAL, `value` REAL NOT NULL, `choiceIndex` INTEGER, `questionFingerprint` TEXT NOT NULL, `model` TEXT NOT NULL, `checkedAt` INTEGER NOT NULL, PRIMARY KEY(`articleId`, `checkId`), FOREIGN KEY(`articleId`) REFERENCES `article`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`checkId`) REFERENCES `user_check`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+        )
+        database.execSQL("CREATE INDEX IF NOT EXISTS `index_article_check_answer_articleId` ON `article_check_answer` (`articleId`)")
+        database.execSQL("CREATE INDEX IF NOT EXISTS `index_article_check_answer_checkId` ON `article_check_answer` (`checkId`)")
+
+        // 8. story
+        database.execSQL(
+            "CREATE TABLE IF NOT EXISTS `story` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)"
+        )
+        database.execSQL("CREATE INDEX IF NOT EXISTS `index_story_updatedAt` ON `story` (`updatedAt`)")
+
+        // 9. article_story
+        database.execSQL(
+            "CREATE TABLE IF NOT EXISTS `article_story` (`articleId` TEXT NOT NULL, `storyId` INTEGER NOT NULL, `matchKind` TEXT NOT NULL, `sameConfidence` REAL, `joinedAt` INTEGER NOT NULL, `userSplit` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`articleId`), FOREIGN KEY(`articleId`) REFERENCES `article`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`storyId`) REFERENCES `story`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+        )
+        database.execSQL("CREATE INDEX IF NOT EXISTS `index_article_story_articleId` ON `article_story` (`articleId`)")
+        database.execSQL("CREATE INDEX IF NOT EXISTS `index_article_story_storyId` ON `article_story` (`storyId`)")
     }
 }

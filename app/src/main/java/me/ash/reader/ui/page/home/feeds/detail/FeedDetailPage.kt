@@ -30,6 +30,10 @@ import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.OpenInBrowser
+import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import me.ash.reader.infrastructure.ai.AiTriageSettings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -88,6 +92,7 @@ fun FeedDetailPage(
     val openLink = LocalOpenLink.current
     val openLinkSpecificBrowser = LocalOpenLinkSpecificBrowser.current
     val feedOptionUiState = viewModel.feedOptionUiState.collectAsStateValue()
+    val triageSettings by viewModel.triageSettingsFlow.collectAsState(initial = AiTriageSettings())
     val feed = feedOptionUiState.feed
     val rssService = viewModel.rssService.get()
     val toastString = stringResource(R.string.rename_toast, feedOptionUiState.newName)
@@ -110,6 +115,9 @@ fun FeedDetailPage(
         onNotificationChange = { viewModel.changeAllowNotificationPreset() },
         onFullContentChange = { viewModel.changeParseFullContentPreset() },
         onBrowserChange = { viewModel.changeOpenInBrowserPreset() },
+        showTriageControls = triageSettings.triageEnabled,
+        onAlwaysShowChange = { viewModel.changeAlwaysShowPreset() },
+        onWeightChange = { viewModel.changeFeedWeight(it) },
         onClear = { viewModel.showClearDialog() },
         onUnsubscribe = { viewModel.showDeleteDialog() },
         onIconClick = { viewModel.reloadIcon() },
@@ -179,6 +187,9 @@ internal fun FeedDetailContent(
     onNotificationChange: () -> Unit,
     onFullContentChange: () -> Unit,
     onBrowserChange: () -> Unit,
+    showTriageControls: Boolean = false,
+    onAlwaysShowChange: () -> Unit = {},
+    onWeightChange: (Double) -> Unit = {},
     onClear: () -> Unit,
     onUnsubscribe: () -> Unit,
     onIconClick: () -> Unit,
@@ -342,6 +353,48 @@ internal fun FeedDetailContent(
                     icon = Icons.Outlined.OpenInBrowser,
                     testTag = "feed_detail_browser",
                 )
+                if (showTriageControls && feed != null) {
+                    DetailSwitchRow(
+                        title = stringResource(R.string.feed_always_show),
+                        desc = stringResource(R.string.feed_always_show_desc),
+                        checked = feed.alwaysShow,
+                        onCheckedChange = onAlwaysShowChange,
+                        icon = Icons.Outlined.VerifiedUser,
+                        testTag = "feed_detail_always_show",
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Subtitle(
+                        text = stringResource(R.string.feed_weight_label, feed.weight),
+                        modifier = Modifier.padding(horizontal = 24.dp),
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    val weightSteps =
+                        listOf(
+                            0.25 to stringResource(R.string.feed_weight_much_less),
+                            0.5 to stringResource(R.string.feed_weight_less),
+                            1.0 to stringResource(R.string.feed_weight_neutral),
+                            1.5 to stringResource(R.string.feed_weight_more),
+                            2.0 to stringResource(R.string.feed_weight_much_more),
+                        )
+                    val nearestStep =
+                        weightSteps.minByOrNull { kotlin.math.abs(it.first - feed.weight) }?.first ?: 1.0
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        weightSteps.forEach { (stepWeight, label) ->
+                            RYSelectionChip(
+                                modifier = Modifier.heightIn(min = 48.dp),
+                                content = label,
+                                selected = stepWeight == nearestStep,
+                            ) {
+                                onWeightChange(stepWeight)
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
             }
 
             // §6.3.7: clear and unsubscribe; destructive, confirmed via the

@@ -44,6 +44,8 @@ data class Settings(
     val flowArticleListDateStickyHeader: FlowArticleListDateStickyHeaderPreference = FlowArticleListDateStickyHeaderPreference.default,
     val flowArticleListTonalElevation: FlowArticleListTonalElevationPreference = FlowArticleListTonalElevationPreference.default,
     val flowArticleListReadIndicator: FlowArticleReadIndicatorPreference = FlowArticleReadIndicatorPreference.default,
+    // T11 (SPEC-TRIAGE-v1) — opt-in list-row triage score/check display, default OFF
+    val flowArticleListScores: FlowArticleListScoresPreference = FlowArticleListScoresPreference.default,
     val flowSortUnreadArticles: SortUnreadArticlesPreference = SortUnreadArticlesPreference.default,
 
     // Reading page

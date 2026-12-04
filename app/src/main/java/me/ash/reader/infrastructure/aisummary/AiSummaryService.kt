@@ -17,6 +17,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
+import me.ash.reader.infrastructure.ai.AiCallUsage
+import me.ash.reader.infrastructure.ai.OpenRouterDecisionsClient
 import me.ash.reader.infrastructure.di.IODispatcher
 import okhttp3.Call
 import okhttp3.Callback
@@ -49,6 +51,8 @@ sealed interface AiSummaryOutcome {
         val text: String,
         val model: String,
         val latencyMs: Long,
+        val id: String = "",
+        val usage: AiCallUsage = AiCallUsage(),
     ) : AiSummaryOutcome
 
     /** Human-presentable, sanitized error; never contains the API key. */
@@ -448,7 +452,15 @@ class AiSummaryService @Inject constructor(
                 return AiSummaryOutcome.Failure("Model returned an empty response")
             }
             val usedModel = root["model"].stringOrNull() ?: requestModel
-            return AiSummaryOutcome.Success(text.trim(), usedModel, latencyMs)
+            val id = root["id"].stringOrNull().orEmpty()
+            val usage = OpenRouterDecisionsClient.parseUsage(root)
+            return AiSummaryOutcome.Success(
+                text = text.trim(),
+                model = usedModel,
+                latencyMs = latencyMs,
+                id = id,
+                usage = usage,
+            )
         }
     }
 }

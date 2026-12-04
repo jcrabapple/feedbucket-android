@@ -11,8 +11,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.ash.reader.domain.model.summary.ArticleSummary
+import me.ash.reader.domain.model.triage.AiCallLog
 import me.ash.reader.domain.repository.ArticleDao
 import me.ash.reader.domain.repository.ArticleSummaryDao
+import me.ash.reader.infrastructure.ai.AiBudgetExceededException
+import me.ash.reader.infrastructure.ai.AiBudgetGuard
+import me.ash.reader.infrastructure.ai.AiTriageSettingsStore
 import me.ash.reader.infrastructure.aisummary.AiSummaryOutcome
 import me.ash.reader.infrastructure.aisummary.AiSummarySecretStore
 import me.ash.reader.infrastructure.aisummary.AiSummaryService
@@ -20,6 +24,7 @@ import me.ash.reader.infrastructure.aisummary.AiSummarySetupGap
 import me.ash.reader.infrastructure.aisummary.AiSummarySettingsStore
 import me.ash.reader.infrastructure.aisummary.ArticleSummaryInput
 import me.ash.reader.infrastructure.di.IODispatcher
+import java.util.UUID
 import javax.inject.Inject
 
 sealed interface AiSummaryUiState {
@@ -53,6 +58,8 @@ class AiSummaryViewModel @Inject constructor(
     private val settingsStore: AiSummarySettingsStore,
     private val secretStore: AiSummarySecretStore,
     private val service: AiSummaryService,
+    private val budgetGuard: AiBudgetGuard,
+    private val triageSettingsStore: AiTriageSettingsStore,
     @IODispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
@@ -92,6 +99,15 @@ class AiSummaryViewModel @Inject constructor(
                     _uiState.value = AiSummaryUiState.SetupNeeded
                     return@launch
                 }
+                val triageSettings = triageSettingsStore.snapshot()
+                if (triageSettings.enforceBudgetOnManualSummaries) {
+                    try {
+                        budgetGuard.requireWithinBudget(triageSettings.monthlyBudgetUsd)
+                    } catch (e: AiBudgetExceededException) {
+                        _uiState.value = AiSummaryUiState.Error(e.message ?: "Monthly AI budget reached")
+                        return@launch
+                    }
+                }
                 _uiState.value = AiSummaryUiState.Generating
                 val articleWithFeed = articleDao.queryById(articleId)
                 if (gen != generation) return@launch
@@ -122,13 +138,23 @@ class AiSummaryViewModel @Inject constructor(
                 if (gen != generation) return@launch
                 when (outcome) {
                     is AiSummaryOutcome.Success -> {
+                        val now = System.currentTimeMillis()
+                        budgetGuard.recordCall(
+                            id = outcome.id.ifBlank { UUID.randomUUID().toString() },
+                            stage = AiCallLog.STAGE_SUMMARY,
+                            articleId = articleId,
+                            kind = AiCallLog.KIND_CHAT,
+                            model = outcome.model,
+                            usage = outcome.usage,
+                            nowMs = now,
+                        )
                         summaryDao.upsert(
                             ArticleSummary(
                                 articleId = articleId,
                                 summary = outcome.text,
                                 model = outcome.model,
                                 sourceIsFullContent = sourceIsFullContent,
-                                createdAt = System.currentTimeMillis(),
+                                createdAt = now,
                             )
                         )
                         if (gen != generation) return@launch

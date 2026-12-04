@@ -75,8 +75,16 @@ sealed interface Route : NavKey {
     // Interaction
     @Serializable data object Interaction : Route
 
-    // AI Summaries
+    // AI Summaries & Signal/Triage (SPEC-TRIAGE-v1)
     @Serializable data object AiSummaries : Route
+
+    @Serializable data object AiTriage : Route
+
+    @Serializable data object AiRanking : Route
+
+    @Serializable data object AiTaste : Route
+
+    @Serializable data object AiChecks : Route
 
     // Languages
     @Serializable data object Languages : Route

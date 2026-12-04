@@ -11,8 +11,12 @@ import me.ash.reader.domain.data.ArticlePagingListUseCase
 import me.ash.reader.domain.data.DiffMapHolder
 import me.ash.reader.domain.data.FilterStateUseCase
 import me.ash.reader.domain.data.GroupWithFeedsListUseCase
+import me.ash.reader.domain.repository.ArticleDao
+import me.ash.reader.domain.repository.ArticleTriageDao
+import me.ash.reader.domain.repository.UserCheckDao
 import me.ash.reader.domain.service.AccountService
 import me.ash.reader.domain.service.RssService
+import me.ash.reader.infrastructure.ai.AiTriageSettingsStore
 import me.ash.reader.infrastructure.android.AndroidStringsHelper
 import me.ash.reader.infrastructure.preference.SettingsProvider
 
@@ -30,6 +34,10 @@ object UseCaseModule {
         settingsProvider: SettingsProvider,
         filterStateUseCase: FilterStateUseCase,
         accountService: AccountService,
+        triageSettingsStore: AiTriageSettingsStore,
+        articleDao: ArticleDao,
+        articleTriageDao: ArticleTriageDao,
+        userCheckDao: UserCheckDao,
     ): ArticlePagingListUseCase {
         return ArticlePagingListUseCase(
             rssService,
@@ -39,6 +47,10 @@ object UseCaseModule {
             settingsProvider,
             filterStateUseCase,
             accountService,
+            triageSettingsStore,
+            articleDao,
+            articleTriageDao,
+            userCheckDao,
         )
     }
 

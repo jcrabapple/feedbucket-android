@@ -5,9 +5,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import me.ash.reader.domain.data.ArticleTriageMeta
+import me.ash.reader.infrastructure.preference.LocalFlowArticleListScores
+import me.ash.reader.ui.component.TriageScoreBars
+import me.ash.reader.ui.component.signedPoints
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -174,6 +181,7 @@ internal object ArticleItemReadState {
         }
 }
 
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun ArticleItem(
     modifier: Modifier = Modifier,
@@ -181,6 +189,11 @@ fun ArticleItem(
     isUnread: Boolean = articleWithFeed.article.isUnread,
     onClick: (ArticleWithFeed) -> Unit = {},
     onLongClick: (() -> Unit)? = null,
+    triageMeta: ArticleTriageMeta? = null,
+    showFilteredReason: Boolean = false,
+    showWhyChip: Boolean = false,
+    onWhyClick: (() -> Unit)? = null,
+    onStoryClick: (() -> Unit)? = null,
 ) {
     val feed = articleWithFeed.feed
     val article = articleWithFeed.article
@@ -197,10 +210,15 @@ fun ArticleItem(
         isUnread = isUnread,
         onClick = { onClick(articleWithFeed) },
         onLongClick = onLongClick,
+        triageMeta = triageMeta,
+        showFilteredReason = showFilteredReason,
+        showWhyChip = showWhyChip,
+        onWhyClick = onWhyClick,
+        onStoryClick = onStoryClick,
     )
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun ArticleItem(
     modifier: Modifier = Modifier,
@@ -214,6 +232,11 @@ fun ArticleItem(
     isUnread: Boolean = false,
     onClick: () -> Unit = {},
     onLongClick: (() -> Unit)? = null,
+    triageMeta: ArticleTriageMeta? = null,
+    showFilteredReason: Boolean = false,
+    showWhyChip: Boolean = false,
+    onWhyClick: (() -> Unit)? = null,
+    onStoryClick: (() -> Unit)? = null,
 ) {
     val articleListFeedIcon = LocalFlowArticleListFeedIcon.current
     val articleListFeedName = LocalFlowArticleListFeedName.current
@@ -375,6 +398,91 @@ fun ArticleItem(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+
+                    // T10/T11/T16/T25: opt-in score bars (hidden by default unless opted in
+                    // or viewing Filtered), "+N sources" story chip, Why? chip, filter reason.
+                    val showListScores = LocalFlowArticleListScores.current.value
+                    val hasScores =
+                        triageMeta != null &&
+                            (triageMeta.signal != null || triageMeta.facts != null || triageMeta.hype != null)
+                    val renderScores = hasScores && (showListScores || showFilteredReason)
+                    val renderWhy =
+                        showWhyChip && showListScores && triageMeta?.rankBreakdown != null
+                    val renderStory = (triageMeta?.storySize ?: 1) > 1
+                    val renderChecks = showListScores && !triageMeta?.checkBadges.isNullOrEmpty()
+                    val renderFilterReason =
+                        showFilteredReason && !triageMeta?.filterReasonText.isNullOrBlank()
+
+                    if (renderScores || renderWhy || renderStory || renderChecks || renderFilterReason) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            if (renderScores) {
+                                TriageScoreBars(
+                                    signal = triageMeta!!.signal,
+                                    facts = triageMeta.facts,
+                                    hype = triageMeta.hype,
+                                )
+                            }
+                            if (renderWhy) {
+                                Surface(
+                                    shape = MaterialTheme.shapes.small,
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                    modifier =
+                                        if (onWhyClick != null) {
+                                            Modifier.combinedClickable(onClick = onWhyClick)
+                                        } else {
+                                            Modifier
+                                        },
+                                ) {
+                                    Text(
+                                        text = "Why? ${signedPoints(triageMeta!!.rankBreakdown!!.total)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    )
+                                }
+                            }
+                            if (renderStory) {
+                                Surface(
+                                    shape = MaterialTheme.shapes.small,
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    modifier =
+                                        if (onStoryClick != null) {
+                                            Modifier.combinedClickable(onClick = onStoryClick)
+                                        } else {
+                                            Modifier
+                                        },
+                                ) {
+                                    Text(
+                                        text = "+${triageMeta!!.storySize - 1} sources",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    )
+                                }
+                            }
+                            if (renderChecks) {
+                                triageMeta!!.checkBadges.take(3).forEach { (checkName, label) ->
+                                    Text(
+                                        text = "$checkName: $label",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                        if (renderFilterReason) {
+                            Text(
+                                text = triageMeta!!.filterReasonText!!,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.tertiary,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
+                    }
                 }
 
                 // Image
@@ -427,6 +535,11 @@ fun SwipeableArticleItem(
     onMarkAboveAsRead: ((ArticleWithFeed) -> Unit)? = null,
     onMarkBelowAsRead: ((ArticleWithFeed) -> Unit)? = null,
     onShare: ((ArticleWithFeed) -> Unit)? = null,
+    triageMeta: ArticleTriageMeta? = null,
+    showFilteredReason: Boolean = false,
+    showWhyChip: Boolean = false,
+    onWhyClick: (() -> Unit)? = null,
+    onStoryClick: (() -> Unit)? = null,
 ) {
 
     var isMenuExpanded by remember { mutableStateOf(false) }
@@ -470,6 +583,11 @@ fun SwipeableArticleItem(
                 isUnread = isUnread,
                 onClick = onClick,
                 onLongClick = onLongClick,
+                triageMeta = triageMeta,
+                showFilteredReason = showFilteredReason,
+                showWhyChip = showWhyChip,
+                onWhyClick = onWhyClick,
+                onStoryClick = onStoryClick,
             )
             with(articleWithFeed.article) {
                 if (isMenuEnabled) {

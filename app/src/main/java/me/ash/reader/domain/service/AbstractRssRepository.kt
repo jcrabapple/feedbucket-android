@@ -181,11 +181,12 @@ abstract class AbstractRssRepository(
         groupId: String? = null,
         sortAscending: Boolean = false,
         searchContent: String? = null,
+        gateThreshold: Double? = null,
     ): List<ScopeRow> {
         val accountId = accountService.getCurrentAccountId()
         val search = parseSearch(searchContent, sortAscending)
         val mutes = mutePairs(accountId, view)
-        val built = ScopeSql.rows(accountId, view, feedId, groupId, sortAscending, search, mutes)
+        val built = ScopeSql.rows(accountId, view, feedId, groupId, sortAscending, search, mutes, gateThreshold)
         return articleDao.queryScopeRowsRaw(SimpleSQLiteQuery(built.sql, built.args.toTypedArray()))
     }
 

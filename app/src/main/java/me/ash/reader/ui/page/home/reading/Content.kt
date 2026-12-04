@@ -74,6 +74,9 @@ fun Content(
     // user's renderer preference (R5: the online pipeline's JS bridge and
     // raw HttpURLConnection fetches are structurally unreachable there).
     offlineTarget: me.ash.reader.ui.component.webview.OfflineArticleTarget? = null,
+    // T11/T17/T22/T25 (SPEC-TRIAGE-v1) — optional quiet triage strip rendered
+    // inside the headline across all three renderers when AI Triage is active.
+    triageStrip: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val subheadUpperCase = LocalReadingSubheadUpperCase.current
@@ -112,6 +115,7 @@ fun Content(
                         onToggle = { showDiff = !showDiff },
                     )
                 }
+                triageStrip?.invoke()
             }
         }
 

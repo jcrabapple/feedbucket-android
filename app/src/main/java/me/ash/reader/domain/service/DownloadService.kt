@@ -370,9 +370,12 @@ constructor(
     }
 
     /** Chained/bulk worker entry: drains up to [DownloadPolicy.BULK_MAX_ARTICLES] pending rows. */
-    suspend fun downloadPendingBatch() {
+    suspend fun downloadPendingBatch(
+        shouldSkip: (suspend (String) -> Boolean)? = null,
+    ) {
         val pending = downloadDao.queryByState(ArticleDownload.STATE_PENDING)
         for (row in DownloadPolicy.truncateBulk(pending)) {
+            if (shouldSkip != null && shouldSkip(row.articleId)) continue
             try {
                 download(row.articleId)
             } catch (e: AttemptFailed) {

@@ -27,13 +27,21 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import me.ash.reader.infrastructure.ai.AiCostOverview
+import me.ash.reader.infrastructure.ai.OpenRouterDecisionsClient
+import me.ash.reader.ui.component.base.RYSwitch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -74,8 +82,12 @@ fun AiSummariesPage(
     val baseUrl by viewModel.baseUrl.collectAsState()
     val model by viewModel.model.collectAsState()
     val apiKey by viewModel.apiKey.collectAsState()
+    val monthlyBudgetInput by viewModel.monthlyBudgetInput.collectAsState()
+    val useJevWhenOpenRouter by viewModel.useJevWhenOpenRouter.collectAsState()
     val loaded by viewModel.loaded.collectAsState()
     val testState by viewModel.testState.collectAsState()
+    val jevTestState by viewModel.jevTestState.collectAsState()
+    val costOverview by viewModel.costOverview.collectAsState()
 
     var showKey by remember { mutableStateOf(false) }
     var showRecommended by remember { mutableStateOf(false) }
@@ -226,6 +238,77 @@ fun AiSummariesPage(
                             Text(stringResource(R.string.save))
                         }
                         Spacer(modifier = Modifier.height(24.dp))
+                        HorizontalDivider()
+                        Spacer(modifier = Modifier.height(20.dp))
+                        Text(
+                            text = stringResource(R.string.ai_triage_budget_section),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        OutlinedTextField(
+                            modifier = Modifier.fillMaxWidth(),
+                            value = monthlyBudgetInput,
+                            enabled = loaded,
+                            onValueChange = { viewModel.monthlyBudgetInput.value = it },
+                            label = { Text(stringResource(R.string.ai_triage_budget_label)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(R.string.ai_triage_budget_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.outline,
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                Text(
+                                    text = stringResource(R.string.ai_triage_use_jev),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = stringResource(R.string.ai_triage_use_jev_desc),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.outline,
+                                )
+                            }
+                            RYSwitch(activated = useJevWhenOpenRouter) {
+                                viewModel.useJevWhenOpenRouter.value = !useJevWhenOpenRouter
+                            }
+                        }
+                        if (OpenRouterDecisionsClient.isOpenRouterBaseUrl(baseUrl)) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            JevTestStatusCard(testState = jevTestState)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedButton(
+                                onClick = { viewModel.testJevConnection() },
+                                enabled = jevTestState != AiSummaryTestState.Running,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                if (jevTestState == AiSummaryTestState.Running) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp,
+                                    )
+                                    Spacer(modifier = Modifier.size(8.dp))
+                                    Text(stringResource(R.string.ai_triage_testing_jev))
+                                } else {
+                                    Text(stringResource(R.string.ai_triage_test_jev))
+                                }
+                            }
+                        }
+                        costOverview?.let { overview ->
+                            Spacer(modifier = Modifier.height(16.dp))
+                            CostOverviewCard(overview = overview)
+                        }
+                        Spacer(modifier = Modifier.height(24.dp))
                     }
                 }
                 item {
@@ -338,4 +421,120 @@ private fun RecommendedModelsDialog(
             }
         },
     )
+}
+
+@Composable
+private fun JevTestStatusCard(testState: AiSummaryTestState) {
+    when (testState) {
+        AiSummaryTestState.Idle,
+        AiSummaryTestState.Running -> Unit
+        is AiSummaryTestState.Pass ->
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.tertiaryContainer,
+            ) {
+                Text(
+                    modifier = Modifier.padding(16.dp),
+                    text =
+                        stringResource(
+                            R.string.ai_triage_jev_passed,
+                            testState.model,
+                            testState.latencyMs,
+                        ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                )
+            }
+        is AiSummaryTestState.Fail -> TestStatusCard(testState = testState)
+    }
+}
+
+@Composable
+private fun CostOverviewCard(overview: AiCostOverview) {
+    val progress =
+        if (overview.budgetUsd > 0.0) {
+            (overview.monthUsd / overview.budgetUsd).toFloat().coerceIn(0f, 1f)
+        } else {
+            1f
+        }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column {
+                    Text(
+                        text = stringResource(R.string.ai_triage_costs_today),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.outline,
+                    )
+                    Text(
+                        text = "$${"%.4f".format(overview.todayUsd)}",
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = stringResource(R.string.ai_triage_costs_month),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.outline,
+                    )
+                    Text(
+                        text = "$${"%.4f".format(overview.monthUsd)} / $${"%.2f".format(overview.budgetUsd)}",
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = stringResource(R.string.ai_triage_costs_forecast),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.outline,
+                    )
+                    Text(
+                        text = "$${"%.2f".format(overview.forecastMonthUsd)}",
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (overview.byStage.isEmpty()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.ai_triage_costs_empty),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.outline,
+                )
+            } else {
+                Spacer(modifier = Modifier.height(10.dp))
+                overview.byStage.forEach { stage ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "${stage.stage} (${stage.callCount})",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = "$${"%.4f".format(stage.costUsd)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+        }
+    }
 }

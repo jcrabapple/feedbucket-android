@@ -327,6 +327,7 @@ fun AppEntry(backStack: NavBackStack<NavKey>) {
                                 navigateToColorAndStyle = { backStack.add(Route.ColorAndStyle) },
                                 navigateToInteraction = { backStack.add(Route.Interaction) },
                                 navigateToAiSummaries = { backStack.add(Route.AiSummaries) },
+                                navigateToAiTriage = { backStack.add(Route.AiTriage) },
                                 navigateToLanguages = { backStack.add(Route.Languages) },
                                 navigateToTroubleshooting = {
                                     backStack.add(Route.Troubleshooting)
@@ -455,6 +456,34 @@ fun AppEntry(backStack: NavBackStack<NavKey>) {
                                         me.ash.reader.ui.page.settings.aisummary
                                             .AiSummariesViewModel
                                     >(),
+                                onBack = onBack,
+                            )
+                        }
+                    Route.AiTriage ->
+                        NavEntry(key) {
+                            me.ash.reader.ui.page.settings.triage.AiTriageSettingsPage(
+                                onBack = onBack,
+                                navigateToAiEndpoint = { backStack.add(Route.AiSummaries) },
+                                navigateToRanking = { backStack.add(Route.AiRanking) },
+                                navigateToTaste = { backStack.add(Route.AiTaste) },
+                                navigateToChecks = { backStack.add(Route.AiChecks) },
+                            )
+                        }
+                    Route.AiRanking ->
+                        NavEntry(key) {
+                            me.ash.reader.ui.page.settings.triage.AiRankingSettingsPage(
+                                onBack = onBack,
+                            )
+                        }
+                    Route.AiTaste ->
+                        NavEntry(key) {
+                            me.ash.reader.ui.page.settings.triage.AiTasteSettingsPage(
+                                onBack = onBack,
+                            )
+                        }
+                    Route.AiChecks ->
+                        NavEntry(key) {
+                            me.ash.reader.ui.page.settings.triage.AiChecksSettingsPage(
                                 onBack = onBack,
                             )
                         }

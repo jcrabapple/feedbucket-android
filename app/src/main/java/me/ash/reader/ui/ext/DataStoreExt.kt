@@ -204,6 +204,8 @@ sealed interface PreferencesKey {
         const val sharedContent = "sharedContent"
         // E20 (SPEC-EXTRACT-v1) — adaptive on-open extraction toggle
         const val autoExtractFullContent = "autoExtractFullContent"
+        // T11 (SPEC-TRIAGE-v1) — opt-in list-row triage scores toggle (default OFF)
+        const val flowArticleListScores = "flowArticleListScores"
 
         // AI Summaries (non-secret only; the API key lives encrypted in the
         // AndroidKeyStore-backed secret store, never in the DataStore)
@@ -289,6 +291,7 @@ sealed interface PreferencesKey {
                 StringKey(openLinkAppSpecificBrowser),
                 IntKey(sharedContent),
                 BooleanKey(autoExtractFullContent),
+                BooleanKey(flowArticleListScores),
                 // AI Summaries
                 StringKey(aiSummaryBaseUrl),
                 StringKey(aiSummaryModel),
@@ -385,6 +388,8 @@ data class DataStoreKey<T>(val key: Preferences.Key<T>, val type: Class<T>) {
         const val sharedContent = "sharedContent"
         // E20 (SPEC-EXTRACT-v1) — adaptive on-open extraction toggle
         const val autoExtractFullContent = "autoExtractFullContent"
+        // T11 (SPEC-TRIAGE-v1) — opt-in list-row triage scores toggle (default OFF)
+        const val flowArticleListScores = "flowArticleListScores"
 
         // Languages
         const val languages = "languages"
@@ -551,6 +556,11 @@ data class DataStoreKey<T>(val key: Preferences.Key<T>, val type: Class<T>) {
                 autoExtractFullContent to
                     DataStoreKey(
                         booleanPreferencesKey(autoExtractFullContent),
+                        Boolean::class.java,
+                    ),
+                flowArticleListScores to
+                    DataStoreKey(
+                        booleanPreferencesKey(flowArticleListScores),
                         Boolean::class.java,
                     ),
                 // Languages

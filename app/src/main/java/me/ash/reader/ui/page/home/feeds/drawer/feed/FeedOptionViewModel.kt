@@ -14,10 +14,12 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import me.ash.reader.domain.data.ArticlePagingListUseCase
 import me.ash.reader.domain.model.feed.Feed
 import me.ash.reader.domain.model.group.Group
 import me.ash.reader.domain.repository.FeedDao
 import me.ash.reader.domain.service.RssService
+import me.ash.reader.infrastructure.ai.AiTriageSettingsStore
 import me.ash.reader.infrastructure.di.ApplicationScope
 import me.ash.reader.infrastructure.di.IODispatcher
 import me.ash.reader.infrastructure.di.MainDispatcher
@@ -34,7 +36,11 @@ constructor(
     @ApplicationScope private val applicationScope: CoroutineScope,
     private val rssHelper: RssHelper,
     private val feedDao: FeedDao,
+    private val triageSettingsStore: AiTriageSettingsStore,
+    private val articlePagingListUseCase: ArticlePagingListUseCase,
 ) : ViewModel() {
+
+    val triageSettingsFlow = triageSettingsStore.settingsFlow
 
     private val _feedOptionUiState = MutableStateFlow(FeedOptionUiState())
     val feedOptionUiState: StateFlow<FeedOptionUiState> = _feedOptionUiState.asStateFlow()
@@ -124,6 +130,30 @@ constructor(
             _feedOptionUiState.value.feed?.let {
                 rssService.get().updateFeed(it.copy(isNotification = !it.isNotification))
                 fetchFeed(it.id)
+            }
+        }
+    }
+
+    /** T12 (SPEC-TRIAGE-v1) — toggle per-feed Always show (bypass AI Gate). */
+    fun changeAlwaysShowPreset() {
+        viewModelScope.launch(ioDispatcher) {
+            _feedOptionUiState.value.feed?.let {
+                val next = !it.alwaysShow
+                feedDao.updateAlwaysShow(it.id, next)
+                fetchFeed(it.id)
+                articlePagingListUseCase.rollGeneration()
+            }
+        }
+    }
+
+    /** T15 (SPEC-TRIAGE-v1) — update per-feed ranking weight (0.1..2.0). */
+    fun changeFeedWeight(weight: Double) {
+        viewModelScope.launch(ioDispatcher) {
+            _feedOptionUiState.value.feed?.let {
+                val clamped = weight.coerceIn(0.1, 2.0)
+                feedDao.updateWeight(it.id, clamped)
+                fetchFeed(it.id)
+                articlePagingListUseCase.rollGeneration()
             }
         }
     }
