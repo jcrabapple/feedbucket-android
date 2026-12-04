@@ -46,11 +46,25 @@ fun StoryCoverageSheet(
                     .padding(horizontal = 24.dp)
                     .navigationBarsPadding(),
         ) {
-            Text(
-                text = "Story coverage (${members.size} sources)",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Story coverage (${members.size} sources)",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                HelpTipButton(
+                    title = "About Story clustering",
+                    body =
+                        "FeedBucket grouped these articles because they link to the same URL or report on the same event.\n\n" +
+                            "• Tap any source below to read its version.\n" +
+                            "• Tap \"Split\" if an article was grouped by mistake—it immediately becomes its own card again without deleting anything.",
+                )
+            }
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = "Ordered chronologically. Splitting an item restores it as its own card without deleting anything.",

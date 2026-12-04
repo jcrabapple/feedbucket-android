@@ -73,17 +73,35 @@ fun ReaderTriageStrip(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (triage != null && (triage.signal != null || triage.facts != null || triage.hype != null)) {
-                    TriageScoreBars(
-                        signal = triage.signal,
-                        facts = triage.facts,
-                        hype = triage.hype,
-                    )
-                } else {
-                    Text(
-                        text = "Not scored yet",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.outline,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    if (triage != null && (triage.signal != null || triage.facts != null || triage.hype != null)) {
+                        TriageScoreBars(
+                            signal = triage.signal,
+                            facts = triage.facts,
+                            hype = triage.hype,
+                        )
+                    } else {
+                        Text(
+                            text = "Not scored yet",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.outline,
+                        )
+                    }
+                    HelpTipButton(
+                        title = "Article scores & controls",
+                        body =
+                            "Score bars (0–100):\n" +
+                                "• Bolt = Signal: How useful, original, or worth reading it is (higher is better).\n" +
+                                "• Check = Facts: How much it relies on evidence or primary reporting (higher is better).\n" +
+                                "• Megaphone = Hype: How clickbaity or promotional it feels (lower is better).\n\n" +
+                                "Controls:\n" +
+                                "• Thumbs up / down: Teaches the AI your taste and nudges this feed's weight over time.\n" +
+                                "• Refresh icon: Re-scores this article now.\n" +
+                                "• \"Why?\" chip: Shows how this article's For You rank was calculated.\n" +
+                                "• Signal / Facts / Hype chips below: Optional tags to record what you actually thought, used to track AI agreement.",
                     )
                 }
 

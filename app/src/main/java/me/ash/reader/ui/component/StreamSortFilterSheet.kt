@@ -17,6 +17,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import me.ash.reader.domain.model.ranking.ScoreBounds
@@ -65,8 +66,23 @@ fun StreamSortFilterSheet(
             }
             Spacer(modifier = Modifier.height(12.dp))
 
-            Text("Sort order", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.outline)
-            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Sort order", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.outline)
+                HelpTipButton(
+                    title = "Sort orders explained",
+                    body =
+                        "• Chronological: Classic newest-first order.\n" +
+                            "• For you: Blends your feed weights, Signal, Facts, low Hype, multi-source coverage, and freshness into one rank.\n" +
+                            "• Most Signal: Highest utility & insight first.\n" +
+                            "• Most Facts: Most evidence-backed & primary reporting first.\n" +
+                            "• Least Hype: Calmest, least clickbaity articles first.",
+                )
+            }
+            Spacer(modifier = Modifier.height(4.dp))
             val sortChoices =
                 listOf(
                     StreamSortOrder.DEFAULT to "Chronological",
@@ -91,8 +107,23 @@ fun StreamSortFilterSheet(
             }
 
             Spacer(modifier = Modifier.height(16.dp))
-            Text("Signal at least", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.outline)
-            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Signal at least", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.outline)
+                HelpTipButton(
+                    title = "Score filters explained",
+                    body =
+                        "Scores run from 0 to 100:\n" +
+                            "• Signal: Usefulness & originality (higher is better).\n" +
+                            "• Facts: Evidence & primary reporting (higher is better).\n" +
+                            "• Hype: Clickbait & promotional tone (lower is better—use \"≤ 25\" for calm reads only).\n\n" +
+                            "Note: Turning on a score filter hides articles that haven't been scored yet.",
+                )
+            }
+            Spacer(modifier = Modifier.height(4.dp))
             BoundChipRow(
                 options = listOf(null to "Any", 0.25 to "25+", 0.50 to "50+", 0.75 to "75+"),
                 selected = currentBounds.minSignal,

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -48,6 +49,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import me.ash.reader.R
 import me.ash.reader.domain.model.triage.UserCheck
 import me.ash.reader.domain.service.UserCheckService
+import me.ash.reader.ui.component.HelpTipButton
+import me.ash.reader.ui.component.SectionHeaderWithHelp
 import me.ash.reader.ui.component.base.DisplayText
 import me.ash.reader.ui.component.base.FeedbackIconButton
 import me.ash.reader.ui.component.base.RYScaffold
@@ -66,6 +69,7 @@ fun AiChecksSettingsPage(
     val previewState by viewModel.previewState.collectAsState()
     val error by viewModel.error.collectAsState()
     var showCreateDialog by remember { mutableStateOf(false) }
+    var showChecksHelp by remember { mutableStateOf(false) }
 
     val templates = remember { UserCheckService.starterTemplates() }
 
@@ -77,6 +81,14 @@ fun AiChecksSettingsPage(
                 contentDescription = stringResource(R.string.back),
                 tint = MaterialTheme.colorScheme.onSurface,
                 onClick = onBack,
+            )
+        },
+        actions = {
+            FeedbackIconButton(
+                imageVector = Icons.Outlined.HelpOutline,
+                contentDescription = "How Custom Checks work",
+                tint = MaterialTheme.colorScheme.onSurface,
+                onClick = { showChecksHelp = true },
             )
         },
         content = {
@@ -113,7 +125,16 @@ fun AiChecksSettingsPage(
                             Text("New custom check (${checks.size}/${UserCheck.MAX_CHECKS})")
                         }
                         Spacer(modifier = Modifier.height(16.dp))
-                        Subtitle(text = "Starter templates")
+                        SectionHeaderWithHelp(
+                            title = "Starter templates",
+                            helpTitle = "What are Custom Checks?",
+                            helpBody =
+                                "Custom Checks let you ask your own questions about every article—for example, \"Is this primary reporting?\" or \"How deep is this technically?\".\n\n" +
+                                    "• Yes/No: Simple true/false answer.\n" +
+                                    "• Scale: Low-to-high rating.\n" +
+                                    "• Choice: Picks one label from your comma-separated options.\n\n" +
+                                    "Checks run inside the same scoring call so they add almost zero cost, and you can filter your article list by any check in the Sort & Filter sheet.",
+                        )
                         Spacer(modifier = Modifier.height(8.dp))
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -197,6 +218,27 @@ fun AiChecksSettingsPage(
             onDismiss = { showCreateDialog = false },
         )
     }
+
+    if (showChecksHelp) {
+        AlertDialog(
+            onDismissRequest = { showChecksHelp = false },
+            title = { Text("How Custom Checks work") },
+            text = {
+                Text(
+                    text =
+                        "Ask up to ${UserCheck.MAX_CHECKS} personal questions on every scored article.\n\n" +
+                            "• Yes/No: e.g. \"Contains original code or benchmarks?\"\n" +
+                            "• Scale: e.g. \"How beginner-friendly vs. advanced is this?\"\n" +
+                            "• Choice: e.g. \"News, Tutorial, Opinion, Release\"\n\n" +
+                            "Tip: Use \"Try on 10 recent articles\" before saving to verify the AI answers your question the way you expect.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showChecksHelp = false }) { Text("Got it") }
+            },
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -230,6 +272,24 @@ private fun CreateCheckDialog(
                         singleLine = true,
                     )
                     Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "Answer format",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.outline,
+                        )
+                        HelpTipButton(
+                            title = "Check answer formats",
+                            body =
+                                "• Yes/No: Best for clear binary questions (e.g., \"Has a security CVE?\").\n" +
+                                    "• Scale: Best for degrees from Low to High (e.g., \"Depth: Brief → Deep dive\").\n" +
+                                    "• Choice: Best for categories (provide 2–8 comma-separated options).",
+                        )
+                    }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(
                             UserCheck.KIND_YESNO to "Yes/No",

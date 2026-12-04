@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -24,6 +25,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -32,11 +34,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import me.ash.reader.R
 import me.ash.reader.infrastructure.ai.AiTriageSettings
+import me.ash.reader.ui.component.SectionHeaderWithHelp
+import me.ash.reader.ui.component.TriageGlossaryDialog
 import me.ash.reader.ui.component.base.DisplayText
 import me.ash.reader.ui.component.base.FeedbackIconButton
 import me.ash.reader.ui.component.base.RYScaffold
 import me.ash.reader.ui.component.base.RYSelectionChip
-import me.ash.reader.ui.component.base.Subtitle
 import kotlin.math.roundToInt
 
 /** T15 (SPEC-TRIAGE-v1) — Settings → AI → For You Ranking sliders & freshness half-life. */
@@ -54,6 +57,7 @@ fun AiRankingSettingsPage(
     var hype by remember(settings.rankingHypeFactor) { mutableFloatStateOf(settings.rankingHypeFactor.toFloat()) }
     var story by remember(settings.rankingStoryFactor) { mutableFloatStateOf(settings.rankingStoryFactor.toFloat()) }
     var halfLife by remember(settings.rankingHalfLifeHours) { mutableIntStateOf(settings.rankingHalfLifeHours) }
+    var showGlossary by remember { mutableStateOf(false) }
 
     fun persist() {
         viewModel.save(
@@ -76,6 +80,14 @@ fun AiRankingSettingsPage(
                 onClick = onBack,
             )
         },
+        actions = {
+            FeedbackIconButton(
+                imageVector = Icons.Outlined.HelpOutline,
+                contentDescription = "How ranking works",
+                tint = MaterialTheme.colorScheme.onSurface,
+                onClick = { showGlossary = true },
+            )
+        },
         content = {
             LazyColumn {
                 item {
@@ -84,19 +96,57 @@ fun AiRankingSettingsPage(
                 item {
                     Column(modifier = Modifier.padding(horizontal = 24.dp)) {
                         Text(
-                            text = "Each factor scales how many points a part contributes to For You. +1 point equals one freshness half-life.",
+                            text = "Adjust how strongly each quality signal lifts or lowers an article in \"For you\" sort. Set any slider to Off (×0) to ignore it.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.outline,
                         )
                         Spacer(modifier = Modifier.height(16.dp))
-                        FactorSlider("Source weight", source, { source = it }, ::persist)
-                        FactorSlider("Signal score", signal, { signal = it }, ::persist)
-                        FactorSlider("Facts score", facts, { facts = it }, ::persist)
-                        FactorSlider("Low Hype bonus", hype, { hype = it }, ::persist)
-                        FactorSlider("Multi-source story coverage", story, { story = it }, ::persist)
+                        FactorSlider(
+                            label = "Source weight",
+                            hint = "Rewards feeds you gave a higher weight (and quiets lower-weighted feeds).",
+                            value = source,
+                            onValueChange = { source = it },
+                            onFinished = ::persist,
+                        )
+                        FactorSlider(
+                            label = "Signal score",
+                            hint = "Lifts insightful, original, and practical articles.",
+                            value = signal,
+                            onValueChange = { signal = it },
+                            onFinished = ::persist,
+                        )
+                        FactorSlider(
+                            label = "Facts score",
+                            hint = "Lifts evidence-backed, data-driven, and primary reporting.",
+                            value = facts,
+                            onValueChange = { facts = it },
+                            onFinished = ::persist,
+                        )
+                        FactorSlider(
+                            label = "Low Hype bonus",
+                            hint = "Lifts calm reporting and pushes clickbait or promotional fluff down.",
+                            value = hype,
+                            onValueChange = { hype = it },
+                            onFinished = ::persist,
+                        )
+                        FactorSlider(
+                            label = "Multi-source story coverage",
+                            hint = "Gives a gentle boost when several of your feeds cover the same story.",
+                            value = story,
+                            onValueChange = { story = it },
+                            onFinished = ::persist,
+                        )
 
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Subtitle(text = "Freshness half-life")
+                        Spacer(modifier = Modifier.height(12.dp))
+                        SectionHeaderWithHelp(
+                            title = "Freshness half-life",
+                            helpTitle = "What is freshness half-life?",
+                            helpBody =
+                                "Controls how quickly articles lose points as they get older.\n\n" +
+                                    "Every +1.00 point of quality is worth one half-life of age:\n" +
+                                    "• Shorter (6h–12h): Best for fast-moving news—fresh posts rise quickly.\n" +
+                                    "• Longer (1–3 days): Best for essays and blogs—great pieces stay near the top even if they're a couple days old.",
+                        )
                         Spacer(modifier = Modifier.height(8.dp))
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
@@ -130,11 +180,16 @@ fun AiRankingSettingsPage(
             }
         },
     )
+
+    if (showGlossary) {
+        TriageGlossaryDialog(onDismiss = { showGlossary = false })
+    }
 }
 
 @Composable
 private fun FactorSlider(
     label: String,
+    hint: String,
     value: Float,
     onValueChange: (Float) -> Unit,
     onFinished: () -> Unit,
@@ -146,6 +201,11 @@ private fun FactorSlider(
             text = "$label · $valueText",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = hint,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.outline,
         )
         Slider(
             value = value,

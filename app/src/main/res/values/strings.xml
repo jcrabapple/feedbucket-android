@@ -597,7 +597,7 @@
     <string name="ai_triage_saved">Signal &amp; Triage settings saved</string>
     <string name="ai_triage_run_now">Score unread articles now</string>
     <string name="ai_triage_queued">Background triage queued</string>
-    <string name="ai_triage_display_background">Display &amp; background sync</string>
+    <string name="ai_triage_display_background">Background sync</string>
     <string name="ai_triage_wifi_only">Triage on Wi-Fi only</string>
     <string name="ai_triage_wifi_only_desc">Wait for an unmetered network before running background triage.</string>
     <string name="ai_triage_charging_only">Triage only while charging</string>

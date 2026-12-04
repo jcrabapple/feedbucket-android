@@ -1,6 +1,8 @@
 package me.ash.reader.ui.page.settings.triage
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.FactCheck
+import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Button
@@ -26,9 +29,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -36,11 +41,13 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import me.ash.reader.R
 import me.ash.reader.infrastructure.preference.LocalFlowArticleListScores
+import me.ash.reader.ui.component.HelpTipButton
+import me.ash.reader.ui.component.SectionHeaderWithHelp
+import me.ash.reader.ui.component.TriageGlossaryDialog
 import me.ash.reader.ui.component.base.DisplayText
 import me.ash.reader.ui.component.base.FeedbackIconButton
 import me.ash.reader.ui.component.base.RYScaffold
 import me.ash.reader.ui.component.base.RYSwitch
-import me.ash.reader.ui.component.base.Subtitle
 import me.ash.reader.ui.ext.showToast
 import me.ash.reader.ui.page.settings.SelectableSettingGroupItem
 import me.ash.reader.ui.page.settings.SettingItem
@@ -69,6 +76,7 @@ fun AiTriageSettingsPage(
     var thresholdSlider by remember(settings.gateThreshold) {
         mutableFloatStateOf(settings.gateThreshold.toFloat())
     }
+    var showGlossary by remember { mutableStateOf(false) }
     val savedToast = stringResource(R.string.ai_triage_saved)
     val queuedToast = stringResource(R.string.ai_triage_queued)
 
@@ -82,13 +90,21 @@ fun AiTriageSettingsPage(
                 onClick = onBack,
             )
         },
+        actions = {
+            FeedbackIconButton(
+                imageVector = Icons.Outlined.HelpOutline,
+                contentDescription = "How Signal & Triage works",
+                tint = MaterialTheme.colorScheme.onSurface,
+                onClick = { showGlossary = true },
+            )
+        },
         content = {
             LazyColumn {
                 item {
                     DisplayText(text = stringResource(R.string.ai_triage_title), desc = "")
                 }
 
-                // Master opt-in switch (T5)
+                // Master opt-in switch (T5) & quick list-score display toggle (T11)
                 item {
                     SettingItem(
                         title = stringResource(R.string.ai_triage_enable),
@@ -97,6 +113,15 @@ fun AiTriageSettingsPage(
                     ) {
                         RYSwitch(activated = settings.triageEnabled) {
                             viewModel.setTriageEnabled(!settings.triageEnabled)
+                        }
+                    }
+                    SettingItem(
+                        title = stringResource(R.string.flow_article_list_scores),
+                        desc = stringResource(R.string.flow_article_list_scores_desc),
+                        onClick = { listScoresPref.toggle(context, scope) },
+                    ) {
+                        RYSwitch(activated = listScoresPref.value) {
+                            listScoresPref.toggle(context, scope)
                         }
                     }
                     SelectableSettingGroupItem(
@@ -112,9 +137,16 @@ fun AiTriageSettingsPage(
                 item {
                     HorizontalDivider(modifier = Modifier.padding(horizontal = 24.dp))
                     Spacer(modifier = Modifier.height(16.dp))
-                    Subtitle(
-                        modifier = Modifier.padding(horizontal = 24.dp),
-                        text = stringResource(R.string.ai_triage_gate_section),
+                    SectionHeaderWithHelp(
+                        modifier = Modifier.padding(start = 24.dp, end = 12.dp),
+                        title = stringResource(R.string.ai_triage_gate_section),
+                        helpTitle = "What is the Relevance Gate?",
+                        helpBody =
+                            "When enabled, new articles are compared against your list of interests. " +
+                                "Articles below your threshold are moved out of your main unread list into the \"N filtered\" pill at the top of the stream.\n\n" +
+                                "• Nothing is ever deleted—you can open the filtered view anytime.\n" +
+                                "• Starred articles, search results, and feeds marked \"Always show\" never get filtered.\n" +
+                                "• Lower threshold = lets more articles through; higher = stricter.",
                     )
                     SettingItem(
                         title = stringResource(R.string.ai_triage_gate_enable),
@@ -131,15 +163,30 @@ fun AiTriageSettingsPage(
                     }
 
                     Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
-                        Text(
-                            text =
-                                stringResource(
-                                    R.string.ai_triage_gate_threshold,
-                                    (thresholdSlider * 100f).roundToInt(),
-                                ),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text =
+                                    stringResource(
+                                        R.string.ai_triage_gate_threshold,
+                                        (thresholdSlider * 100f).roundToInt(),
+                                    ),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f),
+                            )
+                            HelpTipButton(
+                                title = "Gate strictness threshold",
+                                body =
+                                    "Each article gets a relevance score from 0% to 100% against your interests.\n\n" +
+                                        "• 30% (default): Only hides clear off-topic noise.\n" +
+                                        "• 50%+: Stricter—keeps only articles strongly tied to your interests.\n" +
+                                        "• 10–20%: Very permissive—almost everything stays in your main list.",
+                            )
+                        }
                         Text(
                             text = stringResource(R.string.ai_triage_gate_threshold_desc),
                             style = MaterialTheme.typography.bodySmall,
@@ -208,24 +255,20 @@ fun AiTriageSettingsPage(
                     }
                 }
 
-                // List visibility (T11) & background constraints (T9)
+                // Background constraints (T9)
                 item {
                     Spacer(modifier = Modifier.height(12.dp))
                     HorizontalDivider(modifier = Modifier.padding(horizontal = 24.dp))
                     Spacer(modifier = Modifier.height(16.dp))
-                    Subtitle(
-                        modifier = Modifier.padding(horizontal = 24.dp),
-                        text = stringResource(R.string.ai_triage_display_background),
+                    SectionHeaderWithHelp(
+                        modifier = Modifier.padding(start = 24.dp, end = 12.dp),
+                        title = stringResource(R.string.ai_triage_display_background),
+                        helpTitle = "Background triage sync",
+                        helpBody =
+                            "FeedBucket scores new articles automatically after feeds sync, within your monthly USD budget.\n\n" +
+                                "Turn on Wi-Fi only or Charging only if you want background scoring to wait until you're on Wi-Fi or plugged in. " +
+                                "You can still score unread items immediately anytime using \"Score unread articles now\".",
                     )
-                    SettingItem(
-                        title = stringResource(R.string.flow_article_list_scores),
-                        desc = stringResource(R.string.flow_article_list_scores_desc),
-                        onClick = { listScoresPref.toggle(context, scope) },
-                    ) {
-                        RYSwitch(activated = listScoresPref.value) {
-                            listScoresPref.toggle(context, scope)
-                        }
-                    }
                     SettingItem(
                         title = stringResource(R.string.ai_triage_wifi_only),
                         desc = stringResource(R.string.ai_triage_wifi_only_desc),
@@ -250,9 +293,15 @@ fun AiTriageSettingsPage(
                     Spacer(modifier = Modifier.height(12.dp))
                     HorizontalDivider(modifier = Modifier.padding(horizontal = 24.dp))
                     Spacer(modifier = Modifier.height(16.dp))
-                    Subtitle(
-                        modifier = Modifier.padding(horizontal = 24.dp),
-                        text = stringResource(R.string.ai_triage_dedupe_section),
+                    SectionHeaderWithHelp(
+                        modifier = Modifier.padding(start = 24.dp, end = 12.dp),
+                        title = stringResource(R.string.ai_triage_dedupe_section),
+                        helpTitle = "How Story clustering works",
+                        helpBody =
+                            "When multiple feeds report on the same event (or link to the same URL), FeedBucket collapses them into a single card with a \"+N sources\" chip.\n\n" +
+                                "• Tap the \"+N sources\" chip to see every source in chronological order.\n" +
+                                "• Tap \"Split\" on any article to pull it back out as its own card—nothing is deleted.\n" +
+                                "• Stories covered by multiple feeds also get a small boost in \"For you\" sort.",
                     )
                     SettingItem(
                         title = stringResource(R.string.ai_triage_dedupe_enable),
@@ -313,4 +362,8 @@ fun AiTriageSettingsPage(
             }
         },
     )
+
+    if (showGlossary) {
+        TriageGlossaryDialog(onDismiss = { showGlossary = false })
+    }
 }

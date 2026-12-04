@@ -41,6 +41,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import me.ash.reader.infrastructure.ai.AiCostOverview
 import me.ash.reader.infrastructure.ai.OpenRouterDecisionsClient
+import me.ash.reader.ui.component.HelpTipButton
 import me.ash.reader.ui.component.base.RYSwitch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -240,11 +241,26 @@ fun AiSummariesPage(
                         Spacer(modifier = Modifier.height(24.dp))
                         HorizontalDivider()
                         Spacer(modifier = Modifier.height(20.dp))
-                        Text(
-                            text = stringResource(R.string.ai_triage_budget_section),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.ai_triage_budget_section),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f),
+                            )
+                            HelpTipButton(
+                                title = "What is Jev & the monthly budget?",
+                                body =
+                                    "Jev is a fast, specialized decision model on OpenRouter built for scoring articles instead of writing long text. " +
+                                        "Because it only bills your article text once per call, scoring 1,000 articles usually costs under $0.10.\n\n" +
+                                        "• Automatic fallback: If Jev is unavailable or you use another provider (like Ollama), FeedBucket falls back to your regular chat model.\n" +
+                                        "• Monthly cap: Once estimated spend hits your USD budget, background triage pauses until next month. Summaries you tap manually still work.",
+                            )
+                        }
                         Spacer(modifier = Modifier.height(12.dp))
                         OutlinedTextField(
                             modifier = Modifier.fillMaxWidth(),

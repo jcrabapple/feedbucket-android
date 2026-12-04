@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +29,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +41,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import me.ash.reader.R
 import me.ash.reader.domain.model.triage.TasteChange
+import me.ash.reader.ui.component.HelpTipButton
+import me.ash.reader.ui.component.SectionHeaderWithHelp
+import me.ash.reader.ui.component.TriageGlossaryDialog
 import me.ash.reader.ui.component.base.DisplayText
 import me.ash.reader.ui.component.base.FeedbackIconButton
 import me.ash.reader.ui.component.base.RYScaffold
@@ -55,6 +62,7 @@ fun AiTasteSettingsPage(
     val agreement by viewModel.agreement.collectAsState()
     val weekly by viewModel.weeklyAgreement.collectAsState()
     val statusMessage by viewModel.statusMessage.collectAsState()
+    var showGlossary by remember { mutableStateOf(false) }
 
     RYScaffold(
         containerColor = MaterialTheme.colorScheme.surface,
@@ -66,6 +74,14 @@ fun AiTasteSettingsPage(
                 onClick = onBack,
             )
         },
+        actions = {
+            FeedbackIconButton(
+                imageVector = Icons.Outlined.HelpOutline,
+                contentDescription = "How Taste & Feedback works",
+                tint = MaterialTheme.colorScheme.onSurface,
+                onClick = { showGlossary = true },
+            )
+        },
         content = {
             LazyColumn {
                 item {
@@ -73,11 +89,25 @@ fun AiTasteSettingsPage(
                 }
                 item {
                     Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-                        Text(
-                            text = "Your More/Less votes feed Jev's live taste examples and nudge feed weights in a zero-AI daily review. Every change can be undone.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.outline,
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Your thumbs up/down votes teach the AI your taste and gently adjust feed weights in a free, local daily review.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.outline,
+                                modifier = Modifier.weight(1f),
+                            )
+                            HelpTipButton(
+                                title = "How Taste Reviews work",
+                                body =
+                                    "1. Live examples: Your recent thumbs up/down votes are shared with the AI as examples of what you like.\n\n" +
+                                        "2. Automatic nudges: If you consistently upvote or downvote a feed (2–3 net votes), FeedBucket gently nudges that feed's weight in \"For you\" ranking.\n\n" +
+                                        "3. Proposals: Bigger shifts (4+ net votes) appear below for you to Apply or Dismiss.\n\n" +
+                                        "Reviews run locally (zero AI cost), and every applied change has a one-tap Undo button.",
+                            )
+                        }
                         Spacer(modifier = Modifier.height(12.dp))
                         Button(
                             modifier = Modifier.fillMaxWidth(),
@@ -110,7 +140,13 @@ fun AiTasteSettingsPage(
                         val pctText =
                             agreement.rate?.let { "${(it * 100.0).roundToInt()}% (${agreement.agreed}/${agreement.total})" }
                                 ?: "No labeled articles yet"
-                        Subtitle(text = "AI agreement · $pctText")
+                        SectionHeaderWithHelp(
+                            title = "AI agreement · $pctText",
+                            helpTitle = "What is AI agreement?",
+                            helpBody =
+                                "Inside any article, you can tap the Signal, Facts, or Hype chips to record your own opinion.\n\n" +
+                                    "This chart tracks how often the AI's scores matched your labels over the last 8 weeks—so you can see whether scoring is improving as it learns your taste.",
+                        )
                         Spacer(modifier = Modifier.height(8.dp))
                         if (weekly.any { it.total > 0 }) {
                             Row(
@@ -251,4 +287,8 @@ fun AiTasteSettingsPage(
             }
         },
     )
+
+    if (showGlossary) {
+        TriageGlossaryDialog(onDismiss = { showGlossary = false })
+    }
 }

@@ -62,6 +62,7 @@ import me.ash.reader.infrastructure.preference.LocalOpenLink
 import me.ash.reader.infrastructure.preference.LocalOpenLinkSpecificBrowser
 import me.ash.reader.ui.component.ChangeUrlDialog
 import me.ash.reader.ui.component.FeedIcon
+import me.ash.reader.ui.component.HelpTipButton
 import me.ash.reader.ui.component.RenameDialog
 import me.ash.reader.ui.component.base.DisplayText
 import me.ash.reader.ui.component.base.FeedbackIconButton
@@ -363,10 +364,22 @@ internal fun FeedDetailContent(
                         testTag = "feed_detail_always_show",
                     )
                     Spacer(modifier = Modifier.height(12.dp))
-                    Subtitle(
-                        text = stringResource(R.string.feed_weight_label, feed.weight),
-                        modifier = Modifier.padding(horizontal = 24.dp),
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Subtitle(text = stringResource(R.string.feed_weight_label, feed.weight))
+                        HelpTipButton(
+                            title = "Feed weight & Always show",
+                            body =
+                                "• Feed weight: Adjusts how much this feed is boosted or quieted in \"For you\" sort.\n" +
+                                    "  – 1.00× is neutral.\n" +
+                                    "  – 2.00× gives +1.0 half-life point (favorite source).\n" +
+                                    "  – 0.50× subtracts 1.0 point (noisier source).\n\n" +
+                                    "• Always show: Skips the Relevance Gate so every post from this feed stays in your main unread stream.",
+                        )
+                    }
                     Spacer(modifier = Modifier.height(8.dp))
                     val weightSteps =
                         listOf(
