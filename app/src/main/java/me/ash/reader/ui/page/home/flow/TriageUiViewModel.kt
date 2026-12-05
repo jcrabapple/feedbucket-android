@@ -43,12 +43,14 @@ import javax.inject.Inject
 /** Data for opening the explainable "Why?" sheet from list or reader. */
 data class WhySheetData(
     val title: String,
+    val feedId: String,
     val feedName: String,
     val feedWeight: Double,
     val signal: Double?,
     val facts: Double?,
     val hype: Double?,
     val storySize: Int,
+    val publishedAtMs: Long,
     val breakdown: RankBreakdown,
 )
 
@@ -118,37 +120,69 @@ class TriageUiViewModel @Inject constructor(
         filterStateUseCase.updateFilterState(showFiltered = show)
     }
 
-    fun openWhyForArticle(articleWithFeed: ArticleWithFeed, meta: ArticleTriageMeta?) {
+    fun openWhyForArticle(
+        articleWithFeed: ArticleWithFeed,
+        meta: ArticleTriageMeta?,
+        liveTriage: ArticleTriage? = null,
+    ) {
         val settings = triageSettings.value
         val factors = RankingFactors.fromSettings(settings)
         val pubMs = (articleWithFeed.article.publishedAt ?: articleWithFeed.article.date).time
         val storySize = meta?.storySize ?: 1
+        val sig = liveTriage?.signal ?: meta?.signal
+        val fac = liveTriage?.facts ?: meta?.facts
+        val hyp = liveTriage?.hype ?: meta?.hype
         val breakdown =
-            meta?.rankBreakdown
-                ?: RankCalculator.breakdown(
+            RankCalculator.breakdown(
+                input =
+                    RankInput(
+                        feedWeight = articleWithFeed.feed.weight,
+                        signal = sig,
+                        facts = fac,
+                        hype = hyp,
+                        storySize = storySize,
+                        publishedAtMs = pubMs,
+                    ),
+                factors = factors,
+                nowMs = System.currentTimeMillis(),
+            )
+        _whySheet.value =
+            WhySheetData(
+                title = articleWithFeed.article.title,
+                feedId = articleWithFeed.feed.id,
+                feedName = articleWithFeed.feed.name,
+                feedWeight = articleWithFeed.feed.weight,
+                signal = sig,
+                facts = fac,
+                hype = hyp,
+                storySize = storySize,
+                publishedAtMs = pubMs,
+                breakdown = breakdown,
+            )
+    }
+
+    fun updateFeedWeightFromWhy(newWeight: Double) {
+        val current = _whySheet.value ?: return
+        viewModelScope.launch {
+            feedDao.updateWeight(current.feedId, newWeight)
+            val factors = RankingFactors.fromSettings(triageSettings.value)
+            val newBreakdown =
+                RankCalculator.breakdown(
                     input =
                         RankInput(
-                            feedWeight = articleWithFeed.feed.weight,
-                            signal = meta?.signal,
-                            facts = meta?.facts,
-                            hype = meta?.hype,
-                            storySize = storySize,
-                            publishedAtMs = pubMs,
+                            feedWeight = newWeight,
+                            signal = current.signal,
+                            facts = current.facts,
+                            hype = current.hype,
+                            storySize = current.storySize,
+                            publishedAtMs = current.publishedAtMs,
                         ),
                     factors = factors,
                     nowMs = System.currentTimeMillis(),
                 )
-        _whySheet.value =
-            WhySheetData(
-                title = articleWithFeed.article.title,
-                feedName = articleWithFeed.feed.name,
-                feedWeight = articleWithFeed.feed.weight,
-                signal = meta?.signal,
-                facts = meta?.facts,
-                hype = meta?.hype,
-                storySize = storySize,
-                breakdown = breakdown,
-            )
+            _whySheet.value = current.copy(feedWeight = newWeight, breakdown = newBreakdown)
+            articlePagingListUseCase.rollGeneration()
+        }
     }
 
     fun dismissWhySheet() {

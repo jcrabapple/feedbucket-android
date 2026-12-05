@@ -542,7 +542,11 @@ fun ReadingPage(
                                                                 triageViewModel.toggleLabel(awf.article.id, lbl)
                                                             },
                                                             onOpenWhy = {
-                                                                triageViewModel.openWhyForArticle(awf, meta)
+                                                                triageViewModel.openWhyForArticle(
+                                                                    articleWithFeed = awf,
+                                                                    meta = meta,
+                                                                    liveTriage = currentTriage,
+                                                                )
                                                             },
                                                             onOpenStory = {
                                                                 meta?.storyId?.let { triageViewModel.openStorySheet(it) }
@@ -686,6 +690,7 @@ fun ReadingPage(
             storySize = data.storySize,
             breakdown = data.breakdown,
             onDismiss = { triageViewModel.dismissWhySheet() },
+            onChangeFeedWeight = { w -> triageViewModel.updateFeedWeightFromWhy(w) },
         )
     }
     storyMembers?.let { members ->

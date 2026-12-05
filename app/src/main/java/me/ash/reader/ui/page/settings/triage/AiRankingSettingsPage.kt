@@ -16,6 +16,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.HelpOutline
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -40,9 +42,66 @@ import me.ash.reader.ui.component.base.DisplayText
 import me.ash.reader.ui.component.base.FeedbackIconButton
 import me.ash.reader.ui.component.base.RYScaffold
 import me.ash.reader.ui.component.base.RYSelectionChip
+import me.ash.reader.ui.component.base.Subtitle
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** T15 (SPEC-TRIAGE-v1) — Settings → AI → For You Ranking sliders & freshness half-life. */
+private data class RankingPreset(
+    val name: String,
+    val subtitle: String,
+    val source: Float,
+    val signal: Float,
+    val facts: Float,
+    val hype: Float,
+    val story: Float,
+    val halfLifeHours: Int,
+)
+
+private val RANKING_PRESETS =
+    listOf(
+        RankingPreset(
+            name = "Balanced",
+            subtitle = "Everyday mix of quality and freshness (12h half-life)",
+            source = 1.0f,
+            signal = 1.0f,
+            facts = 1.0f,
+            hype = 1.0f,
+            story = 1.0f,
+            halfLifeHours = 12,
+        ),
+        RankingPreset(
+            name = "Deep Reads",
+            subtitle = "Essays & substantive analysis stay near the top for days",
+            source = 1.0f,
+            signal = 1.75f,
+            facts = 1.5f,
+            hype = 1.5f,
+            story = 0.5f,
+            halfLifeHours = 48,
+        ),
+        RankingPreset(
+            name = "Breaking News",
+            subtitle = "Fast-moving multi-source stories rise immediately",
+            source = 1.0f,
+            signal = 1.0f,
+            facts = 1.5f,
+            hype = 1.0f,
+            story = 1.75f,
+            halfLifeHours = 6,
+        ),
+        RankingPreset(
+            name = "Calm (No Clickbait)",
+            subtitle = "Strongly buries promotional fluff and hype",
+            source = 1.25f,
+            signal = 1.5f,
+            facts = 1.25f,
+            hype = 2.5f,
+            story = 0.75f,
+            halfLifeHours = 24,
+        ),
+    )
+
+/** T15 (SPEC-TRIAGE-v1) — Settings → AI → For You Ranking presets, sliders & freshness half-life. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AiRankingSettingsPage(
@@ -70,6 +129,16 @@ fun AiRankingSettingsPage(
         )
     }
 
+    val activePreset =
+        RANKING_PRESETS.firstOrNull { p ->
+            abs(snapQuarter(source) - p.source) < 0.01 &&
+                abs(snapQuarter(signal) - p.signal) < 0.01 &&
+                abs(snapQuarter(facts) - p.facts) < 0.01 &&
+                abs(snapQuarter(hype) - p.hype) < 0.01 &&
+                abs(snapQuarter(story) - p.story) < 0.01 &&
+                halfLife == p.halfLifeHours
+        }
+
     RYScaffold(
         containerColor = MaterialTheme.colorScheme.surface,
         navigationIcon = {
@@ -95,15 +164,49 @@ fun AiRankingSettingsPage(
                 }
                 item {
                     Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+                        Subtitle(text = "Quick presets")
+                        Spacer(modifier = Modifier.height(6.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            RANKING_PRESETS.forEach { preset ->
+                                FilterChip(
+                                    selected = activePreset?.name == preset.name,
+                                    onClick = {
+                                        source = preset.source
+                                        signal = preset.signal
+                                        facts = preset.facts
+                                        hype = preset.hype
+                                        story = preset.story
+                                        halfLife = preset.halfLifeHours
+                                        persist()
+                                    },
+                                    label = { Text(preset.name) },
+                                )
+                            }
+                        }
+                        Text(
+                            text = activePreset?.subtitle ?: "Custom mix — fine-tuned with the sliders below.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.outline,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+
+                        Spacer(modifier = Modifier.height(16.dp))
+                        HorizontalDivider()
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Subtitle(text = "Fine-tune weights")
+                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = "Adjust how strongly each quality signal lifts or lowers an article in \"For you\" sort. Set any slider to Off (×0) to ignore it.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.outline,
                         )
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
                         FactorSlider(
                             label = "Source weight",
-                            hint = "Rewards feeds you gave a higher weight (and quiets lower-weighted feeds).",
+                            hint = "Rewards feeds you gave a higher priority (and quiets lower-priority feeds).",
                             value = source,
                             onValueChange = { source = it },
                             onFinished = ::persist,
@@ -169,7 +272,7 @@ fun AiRankingSettingsPage(
                             modifier = Modifier.fillMaxWidth(),
                             onClick = { viewModel.resetDefaults() },
                         ) {
-                            Text("Reset to defaults")
+                            Text("Reset to Balanced defaults")
                         }
                         Spacer(modifier = Modifier.height(24.dp))
                     }

@@ -122,6 +122,35 @@ class AiSummariesViewModel @Inject constructor(
         }
     }
 
+    /** Auto-saves Jev toggle immediately so users don't have to scroll back up to Save. */
+    fun setUseJev(enabled: Boolean) {
+        useJevWhenOpenRouter.value = enabled
+        if (!loaded.value) return
+        viewModelScope.launch {
+            val budget = persistAll()
+            refreshCosts(budget)
+        }
+    }
+
+    /** Flushes budget/Jev settings when leaving the page. */
+    fun flushBudgetOnLeave() {
+        if (!loaded.value) return
+        viewModelScope.launch {
+            val currentTriage = triageSettingsStore.snapshot()
+            val parsedBudget =
+                monthlyBudgetInput.value.trim().toDoubleOrNull()?.let { AiTriageSettings.clampBudget(it) }
+                    ?: currentTriage.monthlyBudgetUsd
+            triageSettingsStore.saveBudgetAndTransport(
+                monthlyBudgetUsd = parsedBudget,
+                enforceBudgetOnManualSummaries = currentTriage.enforceBudgetOnManualSummaries,
+                useJevWhenOpenRouter = useJevWhenOpenRouter.value,
+                triageFallbackModel = currentTriage.triageFallbackModel,
+                triageWifiOnly = currentTriage.triageWifiOnly,
+                triageChargingOnly = currentTriage.triageChargingOnly,
+            )
+        }
+    }
+
     fun applyRecommendedModel(id: String) {
         model.value = id
         if (baseUrl.value.isBlank()) {

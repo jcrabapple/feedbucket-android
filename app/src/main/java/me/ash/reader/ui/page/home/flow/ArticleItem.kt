@@ -194,6 +194,7 @@ fun ArticleItem(
     showWhyChip: Boolean = false,
     onWhyClick: (() -> Unit)? = null,
     onStoryClick: (() -> Unit)? = null,
+    onAlwaysShowFeed: (() -> Unit)? = null,
 ) {
     val feed = articleWithFeed.feed
     val article = articleWithFeed.article
@@ -215,6 +216,7 @@ fun ArticleItem(
         showWhyChip = showWhyChip,
         onWhyClick = onWhyClick,
         onStoryClick = onStoryClick,
+        onAlwaysShowFeed = if (!feed.alwaysShow) onAlwaysShowFeed else null,
     )
 }
 
@@ -237,6 +239,7 @@ fun ArticleItem(
     showWhyChip: Boolean = false,
     onWhyClick: (() -> Unit)? = null,
     onStoryClick: (() -> Unit)? = null,
+    onAlwaysShowFeed: (() -> Unit)? = null,
 ) {
     val articleListFeedIcon = LocalFlowArticleListFeedIcon.current
     val articleListFeedName = LocalFlowArticleListFeedName.current
@@ -438,7 +441,7 @@ fun ArticleItem(
                                         },
                                 ) {
                                     Text(
-                                        text = "Why? ${signedPoints(triageMeta!!.rankBreakdown!!.total)}",
+                                        text = "Rank ${signedPoints(triageMeta!!.rankBreakdown!!.total)} · Why?",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
@@ -475,12 +478,25 @@ fun ArticleItem(
                             }
                         }
                         if (renderFilterReason) {
-                            Text(
-                                text = triageMeta!!.filterReasonText!!,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.tertiary,
+                            FlowRow(
                                 modifier = Modifier.padding(top = 4.dp),
-                            )
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = triageMeta!!.filterReasonText!!,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.tertiary,
+                                )
+                                if (onAlwaysShowFeed != null && feedName.isNotBlank()) {
+                                    Text(
+                                        text = "Always show $feedName",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.combinedClickable(onClick = onAlwaysShowFeed),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -540,6 +556,7 @@ fun SwipeableArticleItem(
     showWhyChip: Boolean = false,
     onWhyClick: (() -> Unit)? = null,
     onStoryClick: (() -> Unit)? = null,
+    onAlwaysShowFeed: (() -> Unit)? = null,
 ) {
 
     var isMenuExpanded by remember { mutableStateOf(false) }
@@ -588,6 +605,7 @@ fun SwipeableArticleItem(
                 showWhyChip = showWhyChip,
                 onWhyClick = onWhyClick,
                 onStoryClick = onStoryClick,
+                onAlwaysShowFeed = onAlwaysShowFeed,
             )
             with(articleWithFeed.article) {
                 if (isMenuEnabled) {

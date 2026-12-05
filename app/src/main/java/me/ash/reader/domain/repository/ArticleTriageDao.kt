@@ -42,7 +42,7 @@ interface ArticleTriageDao {
               OR t.status = 'pending'
               OR (t.status = 'failed' AND t.retryCount < :maxRetries AND (t.nextRetryAt IS NULL OR t.nextRetryAt <= :nowMs))
           )
-        ORDER BY a.date ASC, a.rowid ASC
+        ORDER BY a.date DESC, a.rowid DESC
         LIMIT :limit
         """
     )
@@ -53,6 +53,29 @@ interface ArticleTriageDao {
         maxRetries: Int = 3,
         limit: Int = 25,
     ): List<String>
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM article a
+        INNER JOIN article_triage t ON t.articleId = a.id
+        WHERE a.accountId = :accountId
+          AND a.isUnread = 1
+          AND t.status = 'done'
+        """
+    )
+    fun observeScoredUnreadCount(accountId: Int): Flow<Int>
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM article a
+        LEFT JOIN article_triage t ON t.articleId = a.id
+        WHERE a.accountId = :accountId
+          AND a.isUnread = 1
+          AND a.date >= :sinceMs
+          AND (t.articleId IS NULL OR t.status = 'pending')
+        """
+    )
+    fun observeWaitingUnreadCount(accountId: Int, sinceMs: Long): Flow<Int>
 
     @Query(
         """

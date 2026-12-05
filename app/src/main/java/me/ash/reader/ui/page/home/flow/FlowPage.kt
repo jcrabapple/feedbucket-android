@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContent
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -36,6 +37,7 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Search
@@ -44,6 +46,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FabPosition
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -133,6 +136,7 @@ import me.ash.reader.ui.component.scrollbar.drawVerticalScrollIndicator
 import me.ash.reader.ui.component.scrollbar.scrollIndicator
 import me.ash.reader.ui.ext.collectAsStateValue
 import me.ash.reader.ui.ext.openURL
+import me.ash.reader.ui.ext.showToast
 import me.ash.reader.ui.motion.Direction
 import me.ash.reader.ui.motion.sharedXAxisTransitionSlow
 import me.ash.reader.ui.motion.sharedYAxisTransitionExpressive
@@ -918,106 +922,158 @@ fun FlowPage(
                             )
                             .also { currentPullToLoadState = it }
 
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        LazyColumn(
-                            modifier =
-                                Modifier.pullToLoad(
-                                        state = pullToLoadState,
-                                        enabled = true,
-                                        contentOffsetY = { fraction ->
-                                            if (fraction > 0f) {
-                                                (fraction * ContentOffsetMultiple * 1.5f)
-                                                    .dp
-                                                    .roundToPx()
-                                            } else {
-                                                (fraction * ContentOffsetMultiple * 2f)
-                                                    .dp
-                                                    .roundToPx()
-                                            }
+                    val showTriageQuickBar =
+                        triageSettings.triageEnabled &&
+                            !onSearch &&
+                            (filterState.filter.isUnread() || filterState.filter.isAll())
+
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        if (showTriageQuickBar) {
+                            Row(
+                                modifier =
+                                    Modifier.fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState())
+                                        .padding(horizontal = 24.dp, vertical = 2.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (filterState.showFiltered) {
+                                    FilterChip(
+                                        selected = true,
+                                        onClick = { triageViewModel.setShowFiltered(false) },
+                                        label = { Text("Filtered ($filteredCount) · Back to stream") },
+                                    )
+                                } else {
+                                    FilterChip(
+                                        selected = filterState.sortOrder == StreamSortOrder.DEFAULT,
+                                        onClick = { triageViewModel.setSortOrder(StreamSortOrder.DEFAULT) },
+                                        label = { Text("Latest") },
+                                    )
+                                    FilterChip(
+                                        selected = filterState.sortOrder == StreamSortOrder.FOR_YOU,
+                                        onClick = { triageViewModel.setSortOrder(StreamSortOrder.FOR_YOU) },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Outlined.AutoAwesome,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(15.dp),
+                                            )
                                         },
-                                        onScroll = {
-                                            if (it < -10f) {
-                                                markAsRead = false
+                                        label = { Text("For you") },
+                                    )
+                                    if (
+                                        filterState.sortOrder != StreamSortOrder.DEFAULT &&
+                                            filterState.sortOrder != StreamSortOrder.FOR_YOU
+                                    ) {
+                                        val extraSortLabel =
+                                            when (filterState.sortOrder) {
+                                                StreamSortOrder.SIGNAL -> "Most Signal"
+                                                StreamSortOrder.FACTS -> "Most Facts"
+                                                StreamSortOrder.LEAST_HYPE -> "Least Hype"
+                                                StreamSortOrder.CHECK_HIGH,
+                                                StreamSortOrder.CHECK_LOW -> "Check sort"
+                                                else -> ""
                                             }
+                                        FilterChip(
+                                            selected = true,
+                                            onClick = { showSortSheet = true },
+                                            label = { Text(extraSortLabel) },
+                                        )
+                                    }
+                                    if (filteredCount > 0) {
+                                        AssistChip(
+                                            onClick = { triageViewModel.setShowFiltered(true) },
+                                            label = { Text("$filteredCount filtered") },
+                                        )
+                                    }
+                                    val filterSummary =
+                                        buildList {
+                                            filterState.scoreBounds.minSignal?.let {
+                                                add("Signal ${(it * 100).toInt()}+")
+                                            }
+                                            filterState.scoreBounds.minFacts?.let {
+                                                add("Facts ${(it * 100).toInt()}+")
+                                            }
+                                            filterState.scoreBounds.maxHype?.let {
+                                                add("Hype ≤ ${(it * 100).toInt()}")
+                                            }
+                                            if (filterState.scoreBounds.checkId != null) {
+                                                add("Check")
+                                            }
+                                        }.joinToString(" · ")
+                                    FilterChip(
+                                        selected = filterState.scoreBounds.isActive,
+                                        onClick = { showSortSheet = true },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Tune,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(15.dp),
+                                            )
+                                        },
+                                        label = {
+                                            Text(if (filterSummary.isEmpty()) "Filters" else filterSummary)
                                         },
                                     )
-                                    .nestedScroll(scrollBehavior.nestedScrollConnection)
-                                    .fillMaxSize()
-                                    .drawVerticalScrollIndicator(listState),
-                            state = listState,
-                        ) {
-                            if (
-                                triageSettings.triageEnabled &&
-                                    (filteredCount > 0 ||
-                                        filterState.showFiltered ||
-                                        filterState.sortOrder != StreamSortOrder.DEFAULT ||
-                                        filterState.scoreBounds.isActive)
-                            ) {
-                                item(key = "triage_status_bar") {
-                                    Row(
-                                        modifier =
-                                            Modifier.fillMaxWidth()
-                                                .horizontalScroll(rememberScrollState())
-                                                .padding(horizontal = 24.dp, vertical = 4.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    ) {
-                                        if (filterState.showFiltered) {
-                                            FilterChip(
-                                                selected = true,
-                                                onClick = { triageViewModel.setShowFiltered(false) },
-                                                label = { Text("Filtered ($filteredCount) · Back") },
-                                            )
-                                        } else if (filteredCount > 0) {
-                                            AssistChip(
-                                                onClick = { triageViewModel.setShowFiltered(true) },
-                                                label = { Text("$filteredCount filtered") },
-                                            )
-                                        }
-                                        if (filterState.sortOrder != StreamSortOrder.DEFAULT) {
-                                            val sortLabel =
-                                                when (filterState.sortOrder) {
-                                                    StreamSortOrder.FOR_YOU -> "For you"
-                                                    StreamSortOrder.SIGNAL -> "Most Signal"
-                                                    StreamSortOrder.FACTS -> "Most Facts"
-                                                    StreamSortOrder.LEAST_HYPE -> "Least Hype"
-                                                    StreamSortOrder.CHECK_HIGH,
-                                                    StreamSortOrder.CHECK_LOW -> "Check sort"
-                                                    StreamSortOrder.DEFAULT -> ""
-                                                }
-                                            FilterChip(
-                                                selected = true,
-                                                onClick = { showSortSheet = true },
-                                                label = { Text(sortLabel) },
-                                            )
-                                        }
-                                        if (filterState.scoreBounds.isActive) {
-                                            FilterChip(
-                                                selected = true,
-                                                onClick = { showSortSheet = true },
-                                                label = { Text("Signal filter active") },
-                                            )
-                                        }
-                                    }
                                 }
                             }
-                            ArticleList(
-                                pagingItems = pagingItems,
-                                diffMap = viewModel.diffMapHolder.diffMap,
-                                isShowFeedIcon = articleListFeedIcon.value,
-                                isShowStickyHeader =
-                                    articleListDateStickyHeader.value &&
-                                        filterState.sortOrder == StreamSortOrder.DEFAULT &&
-                                        !filterState.showFiltered,
-                                articleListTonalElevation = articleListTonalElevation.value,
-                                isSwipeEnabled = { listState.isScrollInProgress },
-                                triageMetaMap = triageMetaMap,
-                                showFilteredReason = filterState.showFiltered,
-                                showWhyChip = filterState.sortOrder == StreamSortOrder.FOR_YOU,
-                                onWhyClick = { awf, meta ->
-                                    triageViewModel.openWhyForArticle(awf, meta)
-                                },
-                                onStoryClick = { sid -> triageViewModel.openStorySheet(sid) },
-                                onClick = { articleWithFeed, index ->
+                        }
+
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                            LazyColumn(
+                                modifier =
+                                    Modifier.pullToLoad(
+                                            state = pullToLoadState,
+                                            enabled = true,
+                                            contentOffsetY = { fraction ->
+                                                if (fraction > 0f) {
+                                                    (fraction * ContentOffsetMultiple * 1.5f)
+                                                        .dp
+                                                        .roundToPx()
+                                                } else {
+                                                    (fraction * ContentOffsetMultiple * 2f)
+                                                        .dp
+                                                        .roundToPx()
+                                                }
+                                            },
+                                            onScroll = {
+                                                if (it < -10f) {
+                                                    markAsRead = false
+                                                }
+                                            },
+                                        )
+                                        .nestedScroll(scrollBehavior.nestedScrollConnection)
+                                        .fillMaxSize()
+                                        .drawVerticalScrollIndicator(listState),
+                                state = listState,
+                            ) {
+                                ArticleList(
+                                    pagingItems = pagingItems,
+                                    diffMap = viewModel.diffMapHolder.diffMap,
+                                    isShowFeedIcon = articleListFeedIcon.value,
+                                    isShowStickyHeader =
+                                        articleListDateStickyHeader.value &&
+                                            filterState.sortOrder == StreamSortOrder.DEFAULT &&
+                                            !filterState.showFiltered,
+                                    articleListTonalElevation = articleListTonalElevation.value,
+                                    isSwipeEnabled = { listState.isScrollInProgress },
+                                    triageMetaMap = triageMetaMap,
+                                    showFilteredReason = filterState.showFiltered,
+                                    showWhyChip = filterState.sortOrder == StreamSortOrder.FOR_YOU,
+                                    onWhyClick = { awf, meta ->
+                                        triageViewModel.openWhyForArticle(awf, meta)
+                                    },
+                                    onStoryClick = { sid -> triageViewModel.openStorySheet(sid) },
+                                    onAlwaysShowFeed =
+                                        if (filterState.showFiltered) {
+                                            { feed ->
+                                                triageViewModel.alwaysShowFeed(feed.id)
+                                                context.showToast("Always showing ${feed.name}")
+                                            }
+                                        } else {
+                                            null
+                                        },
+                                    onClick = { articleWithFeed, index ->
                                     if (articleWithFeed.feed.isBrowser) {
                                         viewModel.diffMapHolder.updateDiff(
                                             articleWithFeed,
@@ -1058,12 +1114,13 @@ fun FlowPage(
                             )
                             item {
                                 Spacer(modifier = Modifier.height(128.dp))
-                                Spacer(
-                                    modifier =
-                                        Modifier.windowInsetsBottomHeight(
-                                            WindowInsets.navigationBars
-                                        )
-                                )
+                                    Spacer(
+                                        modifier =
+                                            Modifier.windowInsetsBottomHeight(
+                                                WindowInsets.navigationBars
+                                            )
+                                    )
+                                }
                             }
                         }
                     }
@@ -1174,6 +1231,7 @@ fun FlowPage(
             storySize = data.storySize,
             breakdown = data.breakdown,
             onDismiss = { triageViewModel.dismissWhySheet() },
+            onChangeFeedWeight = { w -> triageViewModel.updateFeedWeightFromWhy(w) },
         )
     }
 

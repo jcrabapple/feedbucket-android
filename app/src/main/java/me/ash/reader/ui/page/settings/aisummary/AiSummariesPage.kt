@@ -44,6 +44,7 @@ import me.ash.reader.infrastructure.ai.OpenRouterDecisionsClient
 import me.ash.reader.ui.component.HelpTipButton
 import me.ash.reader.ui.component.base.RYSwitch
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -93,6 +94,10 @@ fun AiSummariesPage(
     var showKey by remember { mutableStateOf(false) }
     var showRecommended by remember { mutableStateOf(false) }
     val savedToast = stringResource(R.string.ai_summary_saved)
+
+    DisposableEffect(Unit) {
+        onDispose { viewModel.flushBudgetOnLeave() }
+    }
 
     RYScaffold(
         containerColor = MaterialTheme.colorScheme.surface,
@@ -296,7 +301,7 @@ fun AiSummariesPage(
                                 )
                             }
                             RYSwitch(activated = useJevWhenOpenRouter) {
-                                viewModel.useJevWhenOpenRouter.value = !useJevWhenOpenRouter
+                                viewModel.setUseJev(!useJevWhenOpenRouter)
                             }
                         }
                         if (OpenRouterDecisionsClient.isOpenRouterBaseUrl(baseUrl)) {

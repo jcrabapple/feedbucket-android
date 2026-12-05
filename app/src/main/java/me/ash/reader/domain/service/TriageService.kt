@@ -97,13 +97,20 @@ class TriageService @Inject constructor(
     suspend fun triagePendingBatch(
         accountId: Int,
         nowMs: Long = System.currentTimeMillis(),
+        sinceOverrideMs: Long? = null,
     ): TriageBatchSummary =
         withContext(ioDispatcher) {
             val triageSettings = triageSettingsStore.snapshot()
             if (!triageSettings.triageEnabled) {
                 return@withContext TriageBatchSummary(0, 0, 0, 0, hitBudget = false, hasMoreLikely = false)
             }
-            val enabledSince = triageSettings.triageEnabledSince
+            val defaultSince =
+                if (triageSettings.triageEnabledSince > 0L) {
+                    kotlin.math.max(0L, triageSettings.triageEnabledSince - RSS_PUBDATE_GRACE_MS)
+                } else {
+                    0L
+                }
+            val enabledSince = sinceOverrideMs ?: defaultSince
             val eligibleIds =
                 articleTriageDao.queryEligibleIdsForTriage(
                     accountId = accountId,
@@ -545,5 +552,6 @@ class TriageService @Inject constructor(
     companion object {
         private const val TAG = "RLog"
         private const val CONCURRENCY = 3
+        const val RSS_PUBDATE_GRACE_MS = 24L * 3_600_000L
     }
 }

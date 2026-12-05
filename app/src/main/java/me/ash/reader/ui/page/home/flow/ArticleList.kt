@@ -19,6 +19,7 @@ import me.ash.reader.domain.data.ArticleTriageMeta
 import me.ash.reader.domain.data.Diff
 import me.ash.reader.domain.model.article.ArticleFlowItem
 import me.ash.reader.domain.model.article.ArticleWithFeed
+import me.ash.reader.domain.model.feed.Feed
 
 /** Test seam for the REFRESH-v0.2 section 1.4 hairline dividers. */
 const val FLOW_DIVIDER_TAG = "flow_divider"
@@ -60,6 +61,7 @@ fun LazyListScope.ArticleList(
     showWhyChip: Boolean = false,
     onWhyClick: ((ArticleWithFeed, ArticleTriageMeta?) -> Unit)? = null,
     onStoryClick: ((Long) -> Unit)? = null,
+    onAlwaysShowFeed: ((Feed) -> Unit)? = null,
 ) {
     // https://issuetracker.google.com/issues/193785330
     // FIXME: Using sticky header with paging-compose need to iterate through the entire list
@@ -96,6 +98,8 @@ fun LazyListScope.ArticleList(
                             onWhyClick = onWhyClick?.let { cb -> { cb(item.articleWithFeed, meta) } },
                             onStoryClick =
                                 meta?.storyId?.let { sid -> onStoryClick?.let { cb -> { cb(sid) } } },
+                            onAlwaysShowFeed =
+                                onAlwaysShowFeed?.let { cb -> { cb(item.articleWithFeed.feed) } },
                         )
                         // peek() throws past the end (paging 3.3.6): guard the
                         // index; no trailing divider after the last article.
@@ -148,6 +152,8 @@ fun LazyListScope.ArticleList(
                                 onWhyClick = onWhyClick?.let { cb -> { cb(item.articleWithFeed, meta) } },
                                 onStoryClick =
                                     meta?.storyId?.let { sid -> onStoryClick?.let { cb -> { cb(sid) } } },
+                                onAlwaysShowFeed =
+                                    onAlwaysShowFeed?.let { cb -> { cb(item.articleWithFeed.feed) } },
                             )
                             // peek() throws past the end (paging 3.3.6):
                             // guard the index; no trailing divider.

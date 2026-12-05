@@ -280,6 +280,33 @@ fun AiTasteSettingsPage(
                     }
                 }
 
+                if (proposals.isEmpty() && changes.isEmpty() && reviews.isEmpty()) {
+                    item {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp)) {
+                                Text(
+                                    text = "How to get started",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text =
+                                        "1. Open any article and tap \"More like this\" or \"Less\".\n" +
+                                            "2. Your votes immediately guide future scoring.\n" +
+                                            "3. After a few votes on a feed, tap \"Review feedback now\" (or wait for the automatic daily review) to gently adjust feed priorities.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+
                 item {
                     Spacer(modifier = Modifier.height(24.dp))
                     Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
