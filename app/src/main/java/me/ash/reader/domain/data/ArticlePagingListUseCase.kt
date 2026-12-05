@@ -441,6 +441,14 @@ constructor(
                         scopeRows.map { NeighborRow(it.articleId, it.sortKey, it.rowId) } to emptyMap()
                     }
 
+                val effectiveSortOrder =
+                    if (useTriageOverlay && searchContent.isNullOrBlank() && effectiveView != "filtered") {
+                        filterState.sortOrder
+                    } else {
+                        StreamSortOrder.DEFAULT
+                    }
+                val includeDateSeparators = effectiveSortOrder == StreamSortOrder.DEFAULT
+
                 _articleMetaFlow.value = metaMap
                 val generation =
                     ListGeneration(
@@ -458,7 +466,12 @@ constructor(
                             }
                         }
                             .flow
-                            .map { it.mapPagingFlowItem(androidStringsHelper) }
+                            .map {
+                                it.mapPagingFlowItem(
+                                    androidStringsHelper = androidStringsHelper,
+                                    includeDateSeparators = includeDateSeparators,
+                                )
+                            }
                             .cachedIn(applicationScope),
                         filterState = filterState,
                     )

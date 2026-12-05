@@ -85,8 +85,8 @@ fun LazyListScope.ArticleList(
                             onToggleStarred = onToggleStarred,
                             onToggleRead = onToggleRead,
                             onMarkAboveAsRead =
-                                if (index == 1) null
-                                else onMarkAboveAsRead, // index == 0 -> ArticleFlowItem.Date
+                                if (index == 0 || (index == 1 && pagingItems.peek(0) is ArticleFlowItem.Date)) null
+                                else onMarkAboveAsRead,
                             onMarkBelowAsRead =
                                 if (index == pagingItems.itemCount - 1) null else onMarkBelowAsRead,
                             onShare = onShare,
@@ -136,8 +136,8 @@ fun LazyListScope.ArticleList(
                                 onToggleStarred = onToggleStarred,
                                 onToggleRead = onToggleRead,
                                 onMarkAboveAsRead =
-                                    if (index == 1) null
-                                    else onMarkAboveAsRead, // index == 0 -> ArticleFlowItem.Date
+                                    if (index == 0 || (index == 1 && pagingItems.peek(0) is ArticleFlowItem.Date)) null
+                                    else onMarkAboveAsRead,
                                 onMarkBelowAsRead =
                                     if (index == pagingItems.itemCount - 1) null
                                     else onMarkBelowAsRead,
@@ -179,7 +179,7 @@ fun LazyListScope.ArticleList(
 private fun key(item: ArticleFlowItem): String {
     return when (item) {
         is ArticleFlowItem.Article -> item.articleWithFeed.article.id
-        is ArticleFlowItem.Date -> item.date
+        is ArticleFlowItem.Date -> item.key
     }
 }
 
